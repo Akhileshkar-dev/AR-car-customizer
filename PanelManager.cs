@@ -10,24 +10,60 @@ public class PanelManager : MonoBehaviour
 
     public void OpenColorPanel()
     {
+        if (colorPanel == null) return;
+
+        // If Color Panel is already open, close it
+        if (colorPanel.activeSelf)
+        {
+            colorPanel.SetActive(false);
+            return;
+        }
+
+        // Otherwise open Color Panel and close everything else
         CloseAllPanels();
         colorPanel.SetActive(true);
     }
 
     public void OpenRimPanel()
     {
+        if (rimPanel == null) return;
+
+        // If Rim Panel is already open, close it
+        if (rimPanel.activeSelf)
+        {
+            rimPanel.SetActive(false);
+            return;
+        }
+
+        // Otherwise open Rim Panel and close everything else
         CloseAllPanels();
         rimPanel.SetActive(true);
     }
 
     public void OpenBodyPanel()
     {
+        if (bodyPanel == null) return;
+
+        if (bodyPanel.activeSelf)
+        {
+            bodyPanel.SetActive(false);
+            return;
+        }
+
         CloseAllPanels();
         bodyPanel.SetActive(true);
     }
 
     public void OpenTexturePanel()
     {
+        if (texturePanel == null) return;
+
+        if (texturePanel.activeSelf)
+        {
+            texturePanel.SetActive(false);
+            return;
+        }
+
         CloseAllPanels();
         texturePanel.SetActive(true);
     }

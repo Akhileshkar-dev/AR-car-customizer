@@ -8,7 +8,26 @@ public class WheelStyleAnimator : MonoBehaviour
     public float duration = 0.45f;
     public float moveDistance = 0.2f;
 
+    // =========================================================
+    // PARENTS
+    // =========================================================
+
+    private Transform defaultParent;
+
+    private Transform rimStyle1Parent;
+    private Transform rimStyle2Parent;
+    private Transform rimStyle3Parent;
+    private Transform rimStyle4Parent;
+    private Transform rimStyle5Parent;
+
+    private Transform currentParent;
+
+    // =========================================================
+    // WHEELS
+    // =========================================================
+
     private Transform[] defaultWheels;
+
     private Transform[] style2Wheels;
     private Transform[] style3Wheels;
     private Transform[] style4Wheels;
@@ -18,9 +37,12 @@ public class WheelStyleAnimator : MonoBehaviour
     private Transform[] currentWheels;
 
     private bool isAnimating = false;
+    private Coroutine activeAnimationCoroutine;
 
-    // Stores the ORIGINAL local position of every wheel
     private Dictionary<Transform, Vector3> originalPositions =
+        new Dictionary<Transform, Vector3>();
+
+    private Dictionary<Transform, Vector3> originalScales =
         new Dictionary<Transform, Vector3>();
 
 
@@ -34,33 +56,46 @@ public class WheelStyleAnimator : MonoBehaviour
         Debug.Log("       WHEEL STYLE SYSTEM START");
         Debug.Log("========================================");
 
+        // Find all wheel objects
         FindAllWheels();
 
-        SaveOriginalPositions();
+        // Save original positions and scales
+        SaveOriginalPositionsAndScales();
 
+        // IMPORTANT:
+        // Hide ONLY the replacement rim styles
+        // Do NOT hide the default wheels.
+
+        if (rimStyle1Parent != null)
+            rimStyle1Parent.gameObject.SetActive(false);
+
+        if (rimStyle2Parent != null)
+            rimStyle2Parent.gameObject.SetActive(false);
+
+        if (rimStyle3Parent != null)
+            rimStyle3Parent.gameObject.SetActive(false);
+
+        if (rimStyle4Parent != null)
+            rimStyle4Parent.gameObject.SetActive(false);
+
+        if (rimStyle5Parent != null)
+            rimStyle5Parent.gameObject.SetActive(false);
+
+        // Make sure DEFAULT wheels are visible
+        if (defaultParent != null)
+        {
+            defaultParent.gameObject.SetActive(true);
+            SetChildrenActive(defaultParent, true);
+            RestoreOriginalScales(defaultWheels);
+        }
+
+        // Current wheels & parent = default wheels
         currentWheels = defaultWheels;
+        currentParent = defaultParent;
 
-        // Default visible
-        SetActiveWheels(defaultWheels, true);
-
-        // Other styles hidden
-        SetActiveWheels(style2Wheels, false);
-        SetActiveWheels(style3Wheels, false);
-        SetActiveWheels(style4Wheels, false);
-        SetActiveWheels(style5Wheels, false);
-        SetActiveWheels(style6Wheels, false);
-
-        Debug.Log("========================================");
-        Debug.Log("FINAL WHEEL COUNTS");
-        Debug.Log("Style 1 = " + CountValid(defaultWheels));
-        Debug.Log("Style 2 = " + CountValid(style2Wheels));
-        Debug.Log("Style 3 = " + CountValid(style3Wheels));
-        Debug.Log("Style 4 = " + CountValid(style4Wheels));
-        Debug.Log("Style 5 = " + CountValid(style5Wheels));
-        Debug.Log("Style 6 = " + CountValid(style6Wheels));
-        Debug.Log("========================================");
+        Debug.Log("DEFAULT WHEELS ACTIVE");
+        Debug.Log("ALL REPLACEMENT RIM STYLES HIDDEN");
     }
-
 
     // =========================================================
     // FIND ALL WHEELS
@@ -68,272 +103,155 @@ public class WheelStyleAnimator : MonoBehaviour
 
     private void FindAllWheels()
     {
-        Debug.Log("========================================");
-        Debug.Log("       FINDING WHEELS BY PARENTS");
-        Debug.Log("========================================");
-
-        // Style 1
-        Transform defaultParent =
+        defaultParent =
             FindDeepChild(transform, "DefaultWheels");
 
-        // RimStyles container
         Transform rimStylesParent =
             FindDeepChild(transform, "RimStyles");
 
-        if (defaultParent == null)
+
+        // DEFAULT
+        if (defaultParent != null)
         {
-            Debug.LogError("DefaultWheels NOT FOUND!");
+            defaultWheels =
+                GetWheelChildren(defaultParent);
+
+            Debug.Log(
+                "DEFAULT WHEELS FOUND = " +
+                CountValid(defaultWheels)
+            );
         }
         else
         {
-            Debug.Log("DefaultWheels FOUND = " + defaultParent.name);
+            Debug.LogError(
+                "DefaultWheels NOT FOUND!"
+            );
+
+            defaultWheels = new Transform[4];
         }
 
+
+        // RIM STYLES
         if (rimStylesParent == null)
         {
-            Debug.LogError("RimStyles NOT FOUND!");
+            Debug.LogError(
+                "RimStyles NOT FOUND!"
+            );
+
+            return;
         }
-        else
-        {
-            Debug.Log("RimStyles FOUND = " + rimStylesParent.name);
-        }
 
 
-        // ---------------------------------------------------------
-        // STYLE 1
-        // ---------------------------------------------------------
-
-        defaultWheels =
-            GetWheelChildren(defaultParent);
-
-
-        // ---------------------------------------------------------
         // STYLE 2
-        // RimStyle1 contains New_Rim2_...
-        // ---------------------------------------------------------
+        rimStyle1Parent =
+            FindDirectChild(
+                rimStylesParent,
+                "RimStyle1"
+            );
 
-        Transform rimStyle1 =
-            FindDirectChild(rimStylesParent, "RimStyle1");
-
-        if (rimStyle1 != null)
+        if (rimStyle1Parent != null)
         {
-            Debug.Log("RimStyle1 FOUND");
             style2Wheels =
-                GetWheelChildren(rimStyle1);
-        }
-        else
-        {
-            Debug.LogError("RimStyle1 NOT FOUND!");
-            style2Wheels = new Transform[4];
+                GetWheelChildren(
+                    rimStyle1Parent
+                );
         }
 
 
-        // ---------------------------------------------------------
         // STYLE 3
-        // RimStyle2 contains New_Rim3_...
-        // ---------------------------------------------------------
+        rimStyle2Parent =
+            FindDirectChild(
+                rimStylesParent,
+                "RimStyle2"
+            );
 
-        Transform rimStyle2 =
-            FindDirectChild(rimStylesParent, "RimStyle2");
-
-        if (rimStyle2 != null)
+        if (rimStyle2Parent != null)
         {
-            Debug.Log("RimStyle2 FOUND");
             style3Wheels =
-                GetWheelChildren(rimStyle2);
-        }
-        else
-        {
-            Debug.LogError("RimStyle2 NOT FOUND!");
-            style3Wheels = new Transform[4];
+                GetWheelChildren(
+                    rimStyle2Parent
+                );
         }
 
 
-        // ---------------------------------------------------------
         // STYLE 4
-        // RimStyle3 contains New_Rim4_...
-        // ---------------------------------------------------------
+        rimStyle3Parent =
+            FindDirectChild(
+                rimStylesParent,
+                "RimStyle3"
+            );
 
-        Transform rimStyle3 =
-            FindDirectChild(rimStylesParent, "RimStyle3");
-
-        if (rimStyle3 != null)
+        if (rimStyle3Parent != null)
         {
-            Debug.Log("RimStyle3 FOUND");
             style4Wheels =
-                GetWheelChildren(rimStyle3);
-        }
-        else
-        {
-            Debug.LogError("RimStyle3 NOT FOUND!");
-            style4Wheels = new Transform[4];
+                GetWheelChildren(
+                    rimStyle3Parent
+                );
         }
 
 
-        // ---------------------------------------------------------
         // STYLE 5
-        // RimStyle4 contains New_Rim5_...
-        // ---------------------------------------------------------
+        rimStyle4Parent =
+            FindDirectChild(
+                rimStylesParent,
+                "RimStyle4"
+            );
 
-        Transform rimStyle4 =
-            FindDirectChild(rimStylesParent, "RimStyle4");
-
-        if (rimStyle4 != null)
+        if (rimStyle4Parent != null)
         {
-            Debug.Log("RimStyle4 FOUND");
             style5Wheels =
-                GetWheelChildren(rimStyle4);
-        }
-        else
-        {
-            Debug.LogError("RimStyle4 NOT FOUND!");
-            style5Wheels = new Transform[4];
+                GetWheelChildren(
+                    rimStyle4Parent
+                );
         }
 
 
-        // ---------------------------------------------------------
         // STYLE 6
-        // RimStyle5 contains New_Rim6_...
-        // ---------------------------------------------------------
+        rimStyle5Parent =
+            FindDirectChild(
+                rimStylesParent,
+                "RimStyle5"
+            );
 
-        Transform rimStyle5 =
-            FindDirectChild(rimStylesParent, "RimStyle5");
-
-        if (rimStyle5 != null)
+        if (rimStyle5Parent != null)
         {
-            Debug.Log("RimStyle5 FOUND");
             style6Wheels =
-                GetWheelChildren(rimStyle5);
-        }
-        else
-        {
-            Debug.LogError("RimStyle5 NOT FOUND!");
-            style6Wheels = new Transform[4];
+                GetWheelChildren(
+                    rimStyle5Parent
+                );
         }
 
 
-        // ---------------------------------------------------------
-        // FINAL COUNTS
-        // ---------------------------------------------------------
-
-        Debug.Log("========================================");
-        Debug.Log("          FINAL WHEEL COUNTS");
-        Debug.Log("========================================");
-
         Debug.Log(
-            "Style 1 Wheels = " +
-            CountValid(defaultWheels)
-        );
-
-        Debug.Log(
-            "Style 2 Wheels = " +
+            "STYLE 2 WHEELS = " +
             CountValid(style2Wheels)
         );
 
         Debug.Log(
-            "Style 3 Wheels = " +
+            "STYLE 3 WHEELS = " +
             CountValid(style3Wheels)
         );
 
         Debug.Log(
-            "Style 4 Wheels = " +
+            "STYLE 4 WHEELS = " +
             CountValid(style4Wheels)
         );
 
         Debug.Log(
-            "Style 5 Wheels = " +
+            "STYLE 5 WHEELS = " +
             CountValid(style5Wheels)
         );
 
         Debug.Log(
-            "Style 6 Wheels = " +
+            "STYLE 6 WHEELS = " +
             CountValid(style6Wheels)
         );
-
-        Debug.Log("========================================");
     }
 
 
     // =========================================================
-    // FIND WHEEL SET
+    // GET WHEEL CHILDREN
     // =========================================================
-
-    private Transform[] FindWheelSet(
-        Transform[] all,
-        string prefix)
-    {
-        Transform[] result = new Transform[4];
-
-        foreach (Transform t in all)
-        {
-            if (!t.name.StartsWith(prefix))
-                continue;
-
-            string name = t.name;
-
-            if (name.Contains("Front_OtherSide"))
-            {
-                result[1] = t;
-            }
-            else if (name.Contains("Front"))
-            {
-                result[0] = t;
-            }
-            else if (name.Contains("Rear_OtherSide"))
-            {
-                result[3] = t;
-            }
-            else if (name.Contains("Rear"))
-            {
-                result[2] = t;
-            }
-        }
-
-        return result;
-    }
-
-    private Transform FindDeepChild(
-    Transform parent,
-    string childName)
-    {
-        if (parent == null)
-            return null;
-
-        foreach (Transform child in parent)
-        {
-            if (child.name == childName)
-                return child;
-
-            Transform result =
-                FindDeepChild(child, childName);
-
-            if (result != null)
-                return result;
-        }
-
-        return null;
-    }
-
-
-    private Transform FindDirectChild(
-        Transform parent,
-        string childName)
-    {
-        if (parent == null)
-            return null;
-
-        for (int i = 0; i < parent.childCount; i++)
-        {
-            Transform child =
-                parent.GetChild(i);
-
-            if (child.name == childName)
-                return child;
-        }
-
-        return null;
-    }
-
 
     private Transform[] GetWheelChildren(
         Transform parent)
@@ -344,7 +262,9 @@ public class WheelStyleAnimator : MonoBehaviour
         if (parent == null)
             return result;
 
-        for (int i = 0; i < parent.childCount; i++)
+        for (int i = 0;
+             i < parent.childCount;
+             i++)
         {
             Transform child =
                 parent.GetChild(i);
@@ -353,11 +273,12 @@ public class WheelStyleAnimator : MonoBehaviour
                 child.name;
 
             Debug.Log(
-                "Wheel found under " +
+                "Wheel found: " +
                 parent.name +
                 " -> " +
                 name
             );
+
 
             if (name.Contains("Front_OtherSide"))
             {
@@ -379,29 +300,84 @@ public class WheelStyleAnimator : MonoBehaviour
 
         return result;
     }
+
+
     // =========================================================
-    // SAVE ORIGINAL POSITIONS
+    // FIND DEEP CHILD
     // =========================================================
 
-    private void SaveOriginalPositions()
+    private Transform FindDeepChild(
+        Transform parent,
+        string childName)
     {
-        originalPositions.Clear();
+        if (parent == null)
+            return null;
 
-        SavePositions(defaultWheels);
-        SavePositions(style2Wheels);
-        SavePositions(style3Wheels);
-        SavePositions(style4Wheels);
-        SavePositions(style5Wheels);
-        SavePositions(style6Wheels);
+        foreach (Transform child in parent)
+        {
+            if (child.name == childName)
+                return child;
 
-        Debug.Log(
-            "Original wheel positions saved = "
-            + originalPositions.Count
-        );
+            Transform result =
+                FindDeepChild(
+                    child,
+                    childName
+                );
+
+            if (result != null)
+                return result;
+        }
+
+        return null;
     }
 
 
-    private void SavePositions(Transform[] wheels)
+    // =========================================================
+    // FIND DIRECT CHILD
+    // =========================================================
+
+    private Transform FindDirectChild(
+        Transform parent,
+        string childName)
+    {
+        if (parent == null)
+            return null;
+
+        for (int i = 0;
+             i < parent.childCount;
+             i++)
+        {
+            Transform child =
+                parent.GetChild(i);
+
+            if (child.name == childName)
+                return child;
+        }
+
+        return null;
+    }
+
+
+    // =========================================================
+    // SAVE ORIGINAL POSITIONS AND SCALES
+    // =========================================================
+
+    private void SaveOriginalPositionsAndScales()
+    {
+        originalPositions.Clear();
+        originalScales.Clear();
+
+        SavePositionsAndScales(defaultWheels);
+        SavePositionsAndScales(style2Wheels);
+        SavePositionsAndScales(style3Wheels);
+        SavePositionsAndScales(style4Wheels);
+        SavePositionsAndScales(style5Wheels);
+        SavePositionsAndScales(style6Wheels);
+    }
+
+
+    private void SavePositionsAndScales(
+        Transform[] wheels)
     {
         if (wheels == null)
             return;
@@ -418,69 +394,91 @@ public class WheelStyleAnimator : MonoBehaviour
                     wheel.localPosition
                 );
             }
+
+            if (!originalScales.ContainsKey(wheel))
+            {
+                originalScales.Add(
+                    wheel,
+                    wheel.localScale
+                );
+            }
         }
     }
 
 
     // =========================================================
-    // SELECT STYLE
+    // PUBLIC STYLE SELECTION METHODS
     // =========================================================
 
     public void SelectStyle1()
     {
-        Debug.Log("STYLE 1 SELECTED");
+        Debug.Log("STYLE 1 SELECTED (DEFAULT WHEELS)");
 
-        ChangeStyle(defaultWheels);
+        ChangeStyle(
+            defaultWheels,
+            defaultParent,
+            "STYLE 1"
+        );
     }
 
 
     public void SelectStyle2()
     {
-        Debug.Log("STYLE 2 SELECTED");
+        Debug.Log("STYLE 2 SELECTED (RIM STYLE 1)");
 
-        if (style2Wheels == null)
-        {
-            Debug.LogError("STYLE 2 WHEELS = NULL!");
-            return;
-        }
-
-        Debug.Log(
-            "STYLE 2 WHEELS COUNT = " + style2Wheels.Length
+        ChangeStyle(
+            style2Wheels,
+            rimStyle1Parent,
+            "STYLE 2"
         );
-
-        ChangeStyle(style2Wheels);
     }
 
 
     public void SelectStyle3()
     {
-        Debug.Log("STYLE 3 SELECTED");
+        Debug.Log("STYLE 3 SELECTED (RIM STYLE 2)");
 
-        ChangeStyle(style3Wheels);
+        ChangeStyle(
+            style3Wheels,
+            rimStyle2Parent,
+            "STYLE 3"
+        );
     }
 
 
     public void SelectStyle4()
     {
-        Debug.Log("STYLE 4 SELECTED");
+        Debug.Log("STYLE 4 SELECTED (RIM STYLE 3)");
 
-        ChangeStyle(style4Wheels);
+        ChangeStyle(
+            style4Wheels,
+            rimStyle3Parent,
+            "STYLE 4"
+        );
     }
 
 
     public void SelectStyle5()
     {
-        Debug.Log("STYLE 5 SELECTED");
+        Debug.Log("STYLE 5 SELECTED (RIM STYLE 4)");
 
-        ChangeStyle(style5Wheels);
+        ChangeStyle(
+            style5Wheels,
+            rimStyle4Parent,
+            "STYLE 5"
+        );
     }
 
 
     public void SelectStyle6()
     {
-        Debug.Log("STYLE 6 SELECTED");
+        Debug.Log("STYLE 6 SELECTED (RIM STYLE 5)");
 
-        ChangeStyle(style6Wheels);
+        ChangeStyle(
+            style6Wheels,
+            rimStyle5Parent,
+            "STYLE 6"
+        );
     }
 
 
@@ -488,226 +486,301 @@ public class WheelStyleAnimator : MonoBehaviour
     // CHANGE STYLE
     // =========================================================
 
-    private void ChangeStyle(Transform[] newWheels)
+    private void ChangeStyle(
+        Transform[] newWheels,
+        Transform newParent,
+        string styleName)
     {
-        if (isAnimating)
-            return;
-
-        if (newWheels == null ||
-            CountValid(newWheels) == 0)
+        if (newParent == null)
         {
-            Debug.LogWarning(
-                "Selected wheel style has no wheels."
+            Debug.LogError(
+                styleName +
+                " PARENT NOT FOUND!"
             );
 
             return;
         }
 
-        if (newWheels == currentWheels)
-            return;
+        if (newWheels == null ||
+            CountValid(newWheels) == 0)
+        {
+            Debug.LogError(
+                styleName +
+                " WHEELS NOT FOUND!"
+            );
 
-        StartCoroutine(
-            AnimateWheelChange(newWheels)
+            return;
+        }
+
+        if (newWheels == currentWheels && !isAnimating)
+        {
+            Debug.Log(
+                styleName +
+                " ALREADY ACTIVE"
+            );
+
+            return;
+        }
+
+        // Interrupt any ongoing animation safely before starting new one
+        if (activeAnimationCoroutine != null)
+        {
+            StopCoroutine(activeAnimationCoroutine);
+            activeAnimationCoroutine = null;
+        }
+
+        activeAnimationCoroutine = StartCoroutine(
+            SqueezeChangeStyleRoutine(
+                newWheels,
+                newParent,
+                styleName
+            )
         );
     }
 
 
     // =========================================================
-    // ANIMATION
+    // SQUEEZE CHANGE ROUTINE
     // =========================================================
 
-    private IEnumerator AnimateWheelChange(
-        Transform[] newWheels)
+    private IEnumerator SqueezeChangeStyleRoutine(
+        Transform[] newWheels,
+        Transform newParent,
+        string styleName)
     {
         isAnimating = true;
 
-        Transform[] oldWheels = currentWheels;
+        Debug.Log("SQUEEZE ANIMATION START -> " + styleName);
 
+        Transform[] outgoingWheels = currentWheels;
+        Transform outgoingParent = currentParent;
 
-        // -----------------------------------------------------
-        // RESET OLD WHEELS TO THEIR REAL POSITION
-        // -----------------------------------------------------
-
-        RestoreOriginalPositions(oldWheels);
-
+        float halfDuration = Mathf.Max(0.05f, duration * 0.5f);
 
         // -----------------------------------------------------
-        // MOVE OLD WHEELS OUT
+        // STEP 1: SQUEEZE IN OUTGOING WHEELS
         // -----------------------------------------------------
-
-        List<Coroutine> outAnimations =
-            new List<Coroutine>();
-
-        if (oldWheels != null)
+        if (outgoingWheels != null && outgoingParent != null && outgoingParent != newParent && outgoingParent.gameObject.activeSelf)
         {
-            foreach (Transform wheel in oldWheels)
+            float elapsed = 0f;
+
+            while (elapsed < halfDuration)
+            {
+                elapsed += Time.deltaTime;
+                float t = Mathf.Clamp01(elapsed / halfDuration);
+
+                // Smooth ease-in curve for squeeze
+                float easeInFactor = 1f - (t * t);
+
+                foreach (Transform wheel in outgoingWheels)
+                {
+                    if (wheel != null)
+                    {
+                        Vector3 baseScale = GetOriginalScale(wheel);
+                        wheel.localScale = baseScale * easeInFactor;
+                    }
+                }
+
+                yield return null;
+            }
+
+            // Ensure outgoing is completely squeezed out
+            foreach (Transform wheel in outgoingWheels)
             {
                 if (wheel != null)
                 {
-                    outAnimations.Add(
-                        StartCoroutine(
-                            MoveWheelOut(wheel)
-                        )
-                    );
+                    wheel.localScale = Vector3.zero;
                 }
             }
         }
 
-        yield return new WaitForSeconds(duration);
+        // Hide all wheel parents immediately after squeeze-in completes
+        ForceHideEverything();
 
-
-        // -----------------------------------------------------
-        // HIDE OLD WHEELS
-        // -----------------------------------------------------
-
-        SetActiveWheels(
-            oldWheels,
-            false
-        );
-
+        // Restore outgoing wheels scale secretly while hidden
+        RestoreOriginalScales(outgoingWheels);
+        RestoreOriginalPositions(outgoingWheels);
 
         // -----------------------------------------------------
-        // RESTORE NEW WHEELS
+        // STEP 2: PREPARE AND SQUEEZE OUT INCOMING WHEELS
         // -----------------------------------------------------
-
         RestoreOriginalPositions(newWheels);
 
-        SetActiveWheels(
-            newWheels,
-            true
-        );
-
-
-        // -----------------------------------------------------
-        // MOVE NEW WHEELS IN
-        // -----------------------------------------------------
-
+        // Start incoming wheels at zero scale
         foreach (Transform wheel in newWheels)
         {
             if (wheel != null)
             {
-                StartCoroutine(
-                    MoveWheelIn(wheel)
-                );
+                wheel.localScale = Vector3.zero;
             }
         }
 
+        // Activate new parent
+        newParent.gameObject.SetActive(true);
+        SetChildrenActive(newParent, true);
+
+        float squeezeOutElapsed = 0f;
+
+        while (squeezeOutElapsed < halfDuration)
+        {
+            squeezeOutElapsed += Time.deltaTime;
+            float t = Mathf.Clamp01(squeezeOutElapsed / halfDuration);
+
+            // Smooth ease-out curve for expansion
+            float easeOutFactor = 1f - (1f - t) * (1f - t);
+
+            foreach (Transform wheel in newWheels)
+            {
+                if (wheel != null)
+                {
+                    Vector3 baseScale = GetOriginalScale(wheel);
+                    wheel.localScale = baseScale * easeOutFactor;
+                }
+            }
+
+            yield return null;
+        }
+
+        // -----------------------------------------------------
+        // STEP 3: FINAL SAFETY LOCK
+        // -----------------------------------------------------
+        RestoreOriginalScales(newWheels);
+        RestoreOriginalPositions(newWheels);
 
         currentWheels = newWheels;
+        currentParent = newParent;
 
-
-        yield return new WaitForSeconds(duration);
-
-
-        // -----------------------------------------------------
-        // VERY IMPORTANT
-        // RESTORE EXACT ORIGINAL POSITION
-        // -----------------------------------------------------
-
-        RestoreOriginalPositions(
-            currentWheels
-        );
-
+        // Force cleanup to ensure ONLY new parent is active
+        ForceHideEverythingExcept(newParent);
+        newParent.gameObject.SetActive(true);
+        SetChildrenActive(newParent, true);
+        RestoreOriginalScales(currentWheels);
+        RestoreOriginalPositions(currentWheels);
 
         isAnimating = false;
+        activeAnimationCoroutine = null;
+
+        Debug.Log("========================================");
+        Debug.Log(styleName + " SQUEEZE TRANSITION COMPLETE");
+        Debug.Log("========================================");
     }
 
 
     // =========================================================
-    // MOVE OUT
+    // FORCE HIDE EVERYTHING
     // =========================================================
 
-    private IEnumerator MoveWheelOut(
-        Transform wheel)
+    private void ForceHideEverything()
+    {
+        Debug.Log("FORCE HIDING ALL WHEELS");
+
+        Transform[] parents = new Transform[]
+        {
+            defaultParent,
+            rimStyle1Parent,
+            rimStyle2Parent,
+            rimStyle3Parent,
+            rimStyle4Parent,
+            rimStyle5Parent
+        };
+
+        foreach (Transform parent in parents)
+        {
+            if (parent != null)
+            {
+                parent.gameObject.SetActive(false);
+                SetChildrenActive(parent, false);
+            }
+        }
+    }
+
+
+    private void ForceHideEverythingExcept(Transform activeParent)
+    {
+        Transform[] parents = new Transform[]
+        {
+            defaultParent,
+            rimStyle1Parent,
+            rimStyle2Parent,
+            rimStyle3Parent,
+            rimStyle4Parent,
+            rimStyle5Parent
+        };
+
+        foreach (Transform parent in parents)
+        {
+            if (parent != null && parent != activeParent)
+            {
+                parent.gameObject.SetActive(false);
+                SetChildrenActive(parent, false);
+            }
+        }
+    }
+
+
+    // =========================================================
+    // SET CHILDREN ACTIVE
+    // =========================================================
+
+    private void SetChildrenActive(
+        Transform parent,
+        bool active)
+    {
+        if (parent == null)
+            return;
+
+        for (int i = 0;
+             i < parent.childCount;
+             i++)
+        {
+            Transform child =
+                parent.GetChild(i);
+
+            child.gameObject.SetActive(active);
+
+            SetChildrenActive(
+                child,
+                active
+            );
+        }
+    }
+
+
+    // =========================================================
+    // SCALE & POSITION HELPERS
+    // =========================================================
+
+    private Vector3 GetOriginalScale(Transform wheel)
     {
         if (wheel == null)
-            yield break;
+            return Vector3.one;
 
-        Vector3 originalPosition =
-            GetOriginalPosition(wheel);
-
-        Vector3 endPosition =
-            originalPosition +
-            Vector3.forward * moveDistance;
-
-        float time = 0f;
-
-        while (time < duration)
+        if (originalScales.ContainsKey(wheel))
         {
-            time += Time.deltaTime;
-
-            float t =
-                Mathf.Clamp01(
-                    time / duration
-                );
-
-            wheel.localPosition =
-                Vector3.Lerp(
-                    originalPosition,
-                    endPosition,
-                    t
-                );
-
-            yield return null;
+            return originalScales[wheel];
         }
 
-        wheel.localPosition =
-            endPosition;
+        originalScales.Add(wheel, wheel.localScale);
+        return wheel.localScale;
     }
 
 
-    // =========================================================
-    // MOVE IN
-    // =========================================================
-
-    private IEnumerator MoveWheelIn(
-        Transform wheel)
+    private void RestoreOriginalScales(Transform[] wheels)
     {
-        if (wheel == null)
-            yield break;
+        if (wheels == null)
+            return;
 
-        Vector3 finalPosition =
-            GetOriginalPosition(wheel);
-
-        Vector3 startPosition =
-            finalPosition +
-            Vector3.forward * moveDistance;
-
-        wheel.localPosition =
-            startPosition;
-
-        float time = 0f;
-
-        while (time < duration)
+        foreach (Transform wheel in wheels)
         {
-            time += Time.deltaTime;
+            if (wheel == null)
+                continue;
 
-            float t =
-                Mathf.Clamp01(
-                    time / duration
-                );
-
-            wheel.localPosition =
-                Vector3.Lerp(
-                    startPosition,
-                    finalPosition,
-                    t
-                );
-
-            yield return null;
+            wheel.localScale = GetOriginalScale(wheel);
         }
-
-        wheel.localPosition =
-            finalPosition;
     }
 
 
-    // =========================================================
-    // GET ORIGINAL POSITION
-    // =========================================================
-
-    private Vector3 GetOriginalPosition(
-        Transform wheel)
+    private Vector3 GetOriginalPosition(Transform wheel)
     {
         if (wheel == null)
             return Vector3.zero;
@@ -717,22 +790,12 @@ public class WheelStyleAnimator : MonoBehaviour
             return originalPositions[wheel];
         }
 
-        // Safety fallback
-        originalPositions.Add(
-            wheel,
-            wheel.localPosition
-        );
-
+        originalPositions.Add(wheel, wheel.localPosition);
         return wheel.localPosition;
     }
 
 
-    // =========================================================
-    // RESTORE ORIGINAL POSITIONS
-    // =========================================================
-
-    private void RestoreOriginalPositions(
-        Transform[] wheels)
+    private void RestoreOriginalPositions(Transform[] wheels)
     {
         if (wheels == null)
             return;
@@ -744,40 +807,17 @@ public class WheelStyleAnimator : MonoBehaviour
 
             if (originalPositions.ContainsKey(wheel))
             {
-                wheel.localPosition =
-                    originalPositions[wheel];
+                wheel.localPosition = originalPositions[wheel];
             }
         }
     }
 
 
     // =========================================================
-    // SET ACTIVE
+    // COUNT VALID
     // =========================================================
 
-    private void SetActiveWheels(
-        Transform[] wheels,
-        bool active)
-    {
-        if (wheels == null)
-            return;
-
-        foreach (Transform wheel in wheels)
-        {
-            if (wheel != null)
-            {
-                wheel.gameObject.SetActive(active);
-            }
-        }
-    }
-
-
-    // =========================================================
-    // COUNT
-    // =========================================================
-
-    private int CountValid(
-        Transform[] wheels)
+    private int CountValid(Transform[] wheels)
     {
         if (wheels == null)
             return 0;
@@ -793,26 +833,40 @@ public class WheelStyleAnimator : MonoBehaviour
         return count;
     }
 
+
+    // =========================================================
+    // RESET
+    // =========================================================
+
     public void ResetWheelStyle()
     {
-        StopAllCoroutines();
+        if (activeAnimationCoroutine != null)
+        {
+            StopCoroutine(activeAnimationCoroutine);
+            activeAnimationCoroutine = null;
+        }
 
         isAnimating = false;
 
-        // Hide every replacement style
-        SetActiveWheels(style2Wheels, false);
-        SetActiveWheels(style3Wheels, false);
-        SetActiveWheels(style4Wheels, false);
-        SetActiveWheels(style5Wheels, false);
-        SetActiveWheels(style6Wheels, false);
+        if (defaultParent != null && defaultWheels != null && currentWheels != defaultWheels)
+        {
+            ChangeStyle(defaultWheels, defaultParent, "DEFAULT RESET");
+            return;
+        }
 
-        // Restore default wheels
+        ForceHideEverything();
         RestoreOriginalPositions(defaultWheels);
-        SetActiveWheels(defaultWheels, true);
+        RestoreOriginalScales(defaultWheels);
 
-        // Make default wheels the current style
+        if (defaultParent != null)
+        {
+            defaultParent.gameObject.SetActive(true);
+            SetChildrenActive(defaultParent, true);
+        }
+
         currentWheels = defaultWheels;
+        currentParent = defaultParent;
 
-        Debug.Log("WheelStyleAnimator: RESET TO DEFAULT");
+        Debug.Log("WHEEL RESET -> DEFAULT ONLY");
     }
 }

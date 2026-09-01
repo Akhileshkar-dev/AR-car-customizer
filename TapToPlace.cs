@@ -202,19 +202,22 @@ public class TapToPlace : MonoBehaviour
             return;
         }
 
+        // Require horizontal floor plane
+        if (hitPlane.alignment != PlaneAlignment.HorizontalUp &&
+            hitPlane.alignment != PlaneAlignment.HorizontalDown)
+        {
+            Debug.LogWarning(
+                "TapToPlace: Hit plane is not a horizontal floor plane!"
+            );
+
+            return;
+        }
+
         Debug.Log("TapToPlace: PLANE TAP SUCCESS");
 
 
         // =====================================================
         // CREATE ANCHOR
-        // =====================================================
-
-        // =====================================================
-        // CREATE FIXED WORLD ANCHOR
-        // =====================================================
-
-        // =====================================================
-        // CREATE ANCHOR ATTACHED TO DETECTED PLANE
         // =====================================================
 
         placedAnchor = null;
@@ -251,7 +254,7 @@ public class TapToPlace : MonoBehaviour
 
 
         // =====================================================
-        // CREATE CAR
+        // CREATE CAR & APPLY SCALE AND ROTATION
         // =====================================================
 
         placedCar =
@@ -265,9 +268,6 @@ public class TapToPlace : MonoBehaviour
                 )
             );
 
-
-        // IMPORTANT:
-        // Set the AR car scale
         placedCar.transform.localScale =
             Vector3.one * carScale;
 
@@ -276,38 +276,23 @@ public class TapToPlace : MonoBehaviour
             placedCar.name
         );
 
-        Debug.Log(
-            "TapToPlace: CAR SCALE = " +
-            placedCar.transform.lossyScale
-        );
+
+        // =====================================================
+        // CREATE SHOWROOM PIVOT & COMPLETE HIERARCHY FIRST
+        // =====================================================
+
+        CreateShowroomPivot(hitPose.position.y);
 
 
         // =====================================================
-        // GROUND THE CAR
+        // FINAL GROUNDING BASED ON ACTIVE DEFAULT WHEEL GEOMETRY
         // =====================================================
 
-        GroundCar(hitPose.position.y - 0.06f);
-
-
-        // =====================================================
-        // PARENT CAR TO ANCHOR
-        // =====================================================
-
-        placedCar.transform.SetParent(
-            placedAnchor.transform,
-            true
-        );
+        PerformFinalGrounding(hitPose.position.y);
 
 
         // =====================================================
-        // CREATE SHOWROOM PIVOT
-        // =====================================================
-
-        CreateShowroomPivot();
-
-
-        // =====================================================
-        // PLACEMENT COMPLETE
+        // PLACEMENT COMPLETE & STABILIZE
         // =====================================================
 
         carPlaced = true;
@@ -318,30 +303,17 @@ public class TapToPlace : MonoBehaviour
 
 
         // =====================================================
-        // HIDE DETECTION PANEL
+        // HIDE DETECTION PANEL & AR PLANES
         // =====================================================
 
         if (detectionPanel != null)
         {
             detectionPanel.SetActive(false);
-
-            Debug.Log(
-                "TapToPlace: DETECTION PANEL HIDDEN"
-            );
         }
-
-
-        // =====================================================
-        // HIDE AR PLANES
-        // =====================================================
 
         if (planeHider != null)
         {
             planeHider.HidePlanes();
-
-            Debug.Log(
-                "TapToPlace: PLANES HIDDEN"
-            );
         }
 
         if (arPlaneManager != null)
@@ -356,70 +328,158 @@ public class TapToPlace : MonoBehaviour
 
         if (wheelStyleUI != null)
         {
-            Debug.Log(
-                "TapToPlace: CONNECTING WHEEL UI"
-            );
-
             wheelStyleUI.ConnectToCurrentWheelAnimator();
         }
     }
 
 
     // =========================================================
-    // GROUND CAR
+    // FINAL EXACT GROUNDING (DEFAULT WHEELS GEOMETRY BASED)
     // =========================================================
 
-    private void GroundCar(float groundY)
+    private void PerformFinalGrounding(float targetGroundY)
     {
         if (placedCar == null)
             return;
 
-        Renderer[] renderers =
-            placedCar.GetComponentsInChildren<Renderer>(
-                true
-            );
+        // Force Unity engine scene transform & bounds update
+        Physics.SyncTransforms();
 
-        if (renderers.Length == 0)
-            return;
+        // Locate the four active Default wheel objects
+        Transform defaultFront = FindDeepChild(placedCar.transform, "Default_Front");
+        Transform defaultFrontOther = FindDeepChild(placedCar.transform, "Default_Front_OtherSide");
+        Transform defaultRear = FindDeepChild(placedCar.transform, "Default_Rear");
+        Transform defaultRearOther = FindDeepChild(placedCar.transform, "Default_Rear_OtherSide");
 
-        Bounds bounds =
-            renderers[0].bounds;
-
-        for (int i = 1; i < renderers.Length; i++)
+        Transform[] wheelTransforms = new Transform[]
         {
-            bounds.Encapsulate(
-                renderers[i].bounds
-            );
+            defaultFront,
+            defaultFrontOther,
+            defaultRear,
+            defaultRearOther
+        };
+
+        float frontMinY = float.MaxValue;
+        float frontOtherMinY = float.MaxValue;
+        float rearMinY = float.MaxValue;
+        float rearOtherMinY = float.MaxValue;
+
+        float lowestWheelY = float.MaxValue;
+
+        // Calculate lowest Y point belonging to active default wheel renderers
+        for (int i = 0; i < wheelTransforms.Length; i++)
+        {
+            Transform wTransform = wheelTransforms[i];
+            if (wTransform == null)
+                continue;
+
+            Renderer[] wheelRenderers = wTransform.GetComponentsInChildren<Renderer>(false);
+            foreach (Renderer r in wheelRenderers)
+            {
+                if (r != null)
+                {
+                    float rMinY = r.bounds.min.y;
+                    if (rMinY < lowestWheelY)
+                    {
+                        lowestWheelY = rMinY;
+                    }
+
+                    if (i == 0 && rMinY < frontMinY) frontMinY = rMinY;
+                    if (i == 1 && rMinY < frontOtherMinY) frontOtherMinY = rMinY;
+                    if (i == 2 && rMinY < rearMinY) rearMinY = rMinY;
+                    if (i == 3 && rMinY < rearOtherMinY) rearOtherMinY = rMinY;
+                }
+            }
         }
 
-        // Bottom of the actual car
-        float carBottom =
-            bounds.min.y;
+        // Fallback to active renderers under placedCar if wheel renderers were not found
+        if (lowestWheelY == float.MaxValue)
+        {
+            Renderer[] carRenderers = placedCar.GetComponentsInChildren<Renderer>(false);
+            if (carRenderers.Length > 0)
+            {
+                Bounds b = carRenderers[0].bounds;
+                for (int i = 1; i < carRenderers.Length; i++)
+                {
+                    b.Encapsulate(carRenderers[i].bounds);
+                }
+                lowestWheelY = b.min.y;
+            }
+            else
+            {
+                lowestWheelY = placedCar.transform.position.y;
+            }
+        }
 
-        // Move car exactly onto detected surface
-        float difference =
-            groundY - carBottom;
+        // Exact vertical correction
+        float verticalOffset = targetGroundY - lowestWheelY;
 
-        placedCar.transform.position +=
-            new Vector3(
-                0f,
-                difference,
-                0f
-            );
+        // ONE-TIME PLACEMENT LOGS
+        Debug.Log("[GROUND DEBUG]");
+        Debug.Log("[GROUND DEBUG] Hit Pose Y: " + targetGroundY);
+        Debug.Log("[GROUND DEBUG] Anchor World Y: " + (placedAnchor != null ? placedAnchor.transform.position.y.ToString("F4") : "N/A"));
+        Debug.Log("[GROUND DEBUG] Pivot World Y: " + (rotationPivot != null ? rotationPivot.transform.position.y.ToString("F4") : "N/A"));
+        Debug.Log("[GROUND DEBUG] Car Root World Y: " + placedCar.transform.position.y.ToString("F4"));
+        Debug.Log("[GROUND DEBUG] Default Front World Pos: " + (defaultFront != null ? defaultFront.position.ToString("F4") : "N/A"));
+        Debug.Log("[GROUND DEBUG] Default Front OtherSide World Pos: " + (defaultFrontOther != null ? defaultFrontOther.position.ToString("F4") : "N/A"));
+        Debug.Log("[GROUND DEBUG] Default Rear World Pos: " + (defaultRear != null ? defaultRear.position.ToString("F4") : "N/A"));
+        Debug.Log("[GROUND DEBUG] Default Rear OtherSide World Pos: " + (defaultRearOther != null ? defaultRearOther.position.ToString("F4") : "N/A"));
+        Debug.Log("[GROUND DEBUG] Default Front lowest Y: " + (frontMinY != float.MaxValue ? frontMinY.ToString("F4") : "N/A"));
+        Debug.Log("[GROUND DEBUG] Default Front OtherSide lowest Y: " + (frontOtherMinY != float.MaxValue ? frontOtherMinY.ToString("F4") : "N/A"));
+        Debug.Log("[GROUND DEBUG] Default Rear lowest Y: " + (rearMinY != float.MaxValue ? rearMinY.ToString("F4") : "N/A"));
+        Debug.Log("[GROUND DEBUG] Default Rear OtherSide lowest Y: " + (rearOtherMinY != float.MaxValue ? rearOtherMinY.ToString("F4") : "N/A"));
+        Debug.Log("[GROUND DEBUG] Actual Lowest Wheel Y: " + lowestWheelY.ToString("F4"));
+        Debug.Log("[GROUND DEBUG] Ground Correction: " + verticalOffset.ToString("F4"));
 
-        Debug.Log(
-            "TapToPlace: CAR GROUNDED"
-        );
+        // Move the FINAL CAR ROOT/PIVOT vertically by exactly that offset
+        if (rotationPivot != null)
+        {
+            rotationPivot.transform.position +=
+                new Vector3(0f, verticalOffset, 0f);
+        }
+        else
+        {
+            placedCar.transform.position +=
+                new Vector3(0f, verticalOffset, 0f);
+        }
 
-        Debug.Log(
-            "TapToPlace: CAR BOTTOM = " +
-            bounds.min.y
-        );
+        // Force transform update after moving root/pivot
+        Physics.SyncTransforms();
 
-        Debug.Log(
-            "TapToPlace: GROUND Y = " +
-            groundY
-        );
+        // Verify final lowest wheel Y
+        float finalLowestWheelY = float.MaxValue;
+        for (int i = 0; i < wheelTransforms.Length; i++)
+        {
+            Transform wTransform = wheelTransforms[i];
+            if (wTransform == null) continue;
+
+            Renderer[] wheelRenderers = wTransform.GetComponentsInChildren<Renderer>(false);
+            foreach (Renderer r in wheelRenderers)
+            {
+                if (r != null && r.bounds.min.y < finalLowestWheelY)
+                {
+                    finalLowestWheelY = r.bounds.min.y;
+                }
+            }
+        }
+
+        if (finalLowestWheelY != float.MaxValue)
+        {
+            Debug.Log("[GROUND DEBUG] Final Lowest Wheel Y: " + finalLowestWheelY.ToString("F4"));
+            Debug.Log("[GROUND DEBUG] Final Ground Contact Error: " + (finalLowestWheelY - targetGroundY).ToString("F4"));
+        }
+    }
+
+    private Transform FindDeepChild(Transform parent, string childName)
+    {
+        if (parent == null) return null;
+        foreach (Transform child in parent)
+        {
+            if (child.name == childName) return child;
+            Transform result = FindDeepChild(child, childName);
+            if (result != null) return result;
+        }
+        return null;
     }
 
 
@@ -427,102 +487,68 @@ public class TapToPlace : MonoBehaviour
     // SHOWROOM ROTATION PIVOT
     // =========================================================
 
-    private void CreateShowroomPivot()
-{
-    if (placedCar == null)
-        return;
-
-    // ---------------------------------------------------------
-    // GET ONLY ACTIVE RENDERERS
-    // ---------------------------------------------------------
-
-    Renderer[] allRenderers =
-        placedCar.GetComponentsInChildren<Renderer>(false);
-
-    if (allRenderers.Length == 0)
+    private void CreateShowroomPivot(float groundY)
     {
-        CreatePivotAtCarPosition();
-        return;
-    }
+        if (placedCar == null)
+            return;
 
+        Renderer[] allRenderers =
+            placedCar.GetComponentsInChildren<Renderer>(false);
 
-    // ---------------------------------------------------------
-    // FIND VISUAL CENTER
-    // ---------------------------------------------------------
+        Vector3 pivotPosition;
 
-    Bounds carBounds =
-        allRenderers[0].bounds;
+        if (allRenderers.Length > 0)
+        {
+            Bounds carBounds =
+                allRenderers[0].bounds;
 
-    for (int i = 1; i < allRenderers.Length; i++)
-    {
-        carBounds.Encapsulate(
-            allRenderers[i].bounds
+            for (int i = 1; i < allRenderers.Length; i++)
+            {
+                carBounds.Encapsulate(
+                    allRenderers[i].bounds
+                );
+            }
+
+            pivotPosition = carBounds.center;
+            pivotPosition.y = groundY;
+        }
+        else
+        {
+            pivotPosition = placedCar.transform.position;
+            pivotPosition.y = groundY;
+        }
+
+        rotationPivot =
+            new GameObject("ShowroomRotationPivot");
+
+        rotationPivot.transform.position =
+            pivotPosition;
+
+        rotationPivot.transform.rotation =
+            Quaternion.Euler(
+                0f,
+                placedCar.transform.eulerAngles.y,
+                0f
+            );
+
+        if (placedAnchor != null)
+        {
+            rotationPivot.transform.SetParent(
+                placedAnchor.transform,
+                true
+            );
+        }
+
+        placedCar.transform.SetParent(
+            rotationPivot.transform,
+            true
+        );
+
+        Debug.Log(
+            "TapToPlace: SHOWROOM PIVOT CREATED AT = " +
+            rotationPivot.transform.position
         );
     }
-
-
-    // ---------------------------------------------------------
-    // CENTER OF CAR
-    // ---------------------------------------------------------
-
-    Vector3 pivotPosition =
-        carBounds.center;
-
-    // Keep pivot at the car's grounded height
-    pivotPosition.y =
-        placedCar.transform.position.y;
-
-
-    // ---------------------------------------------------------
-    // CREATE SHOWROOM PIVOT
-    // ---------------------------------------------------------
-
-    rotationPivot =
-        new GameObject(
-            "ShowroomRotationPivot"
-        );
-
-
-    // Put pivot under the same AR anchor
-    rotationPivot.transform.SetParent(
-        placedAnchor.transform,
-        true
-    );
-
-
-    // Position pivot at visual center
-    rotationPivot.transform.position =
-        pivotPosition;
-
-
-    // Match current car rotation
-    rotationPivot.transform.rotation =
-        Quaternion.Euler(
-            0f,
-            placedCar.transform.eulerAngles.y,
-            0f
-        );
-
-
-    // ---------------------------------------------------------
-    // PARENT CAR TO PIVOT
-    // ---------------------------------------------------------
-
-    placedCar.transform.SetParent(
-        rotationPivot.transform,
-        true
-    );
-
-
-    Debug.Log(
-        "TapToPlace: SHOWROOM PIVOT CREATED"
-    );
-
-    Debug.Log(
-        "TapToPlace: PIVOT POSITION = " +
-        rotationPivot.transform.position
-    );
-}
 
 
     // =========================================================
@@ -624,5 +650,10 @@ public class TapToPlace : MonoBehaviour
         Debug.Log(
             "TapToPlace: RESET COMPLETE"
         );
+    }
+
+    public void ResetARExperience()
+    {
+        ResetPlacement();
     }
 }

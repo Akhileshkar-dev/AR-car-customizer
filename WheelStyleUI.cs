@@ -5,8 +5,14 @@ public class WheelStyleUI : MonoBehaviour
     [Header("Wheel Panel")]
     public GameObject wheelPanel;
 
-    [Header("Wheel Customizer")]
-    public WheelCustomizer wheelCustomizer;
+    [Header("Tap To Place Reference")]
+    public TapToPlace tapToPlace;
+
+    [Header("CURRENT CAR")]
+    public GameObject arR8Customizer;
+
+    [Header("CURRENT Wheel Style Animator")]
+    public WheelStyleAnimator wheelStyleAnimator;
 
 
     // =========================================================
@@ -15,56 +21,135 @@ public class WheelStyleUI : MonoBehaviour
 
     private void Start()
     {
+        Debug.Log("========================================");
         Debug.Log("WheelStyleUI: STARTED");
+        Debug.Log("========================================");
 
-        // Hide panel when game starts
-        if (wheelPanel != null)
-        {
-            wheelPanel.SetActive(false);
-        }
+        // DO NOT disable wheelPanel here.
+        // RimPanelController controls the panel.
 
-        FindWheelCustomizer();
+        FindCurrentCar();
     }
 
 
     // =========================================================
-    // FIND WHEEL CUSTOMIZER
+    // FIND CURRENT AR R8 CUSTOMIZER
     // =========================================================
 
-    private void FindWheelCustomizer()
+    private void FindCurrentCar()
     {
-        if (wheelCustomizer != null)
+        Debug.Log("WheelStyleUI: Finding AR_R8_Customizer...");
+
+        if (tapToPlace == null)
         {
-            Debug.Log("WheelStyleUI: WheelCustomizer already assigned.");
+            tapToPlace = FindAnyObjectByType<TapToPlace>();
+        }
+
+        if (tapToPlace != null)
+        {
+            GameObject placedCar = tapToPlace.GetPlacedCar();
+            if (placedCar != null)
+            {
+                arR8Customizer = placedCar;
+                Debug.Log("WheelStyleUI: Connected to placed AR car = " + placedCar.name);
+                FindWheelAnimatorInsideCar();
+                return;
+            }
+        }
+
+        if (arR8Customizer != null)
+        {
+            Debug.Log(
+                "WheelStyleUI: AR_R8_Customizer already assigned = "
+                + arR8Customizer.name
+            );
+
+            FindWheelAnimatorInsideCar();
             return;
         }
 
-        wheelCustomizer = FindAnyObjectByType<WheelCustomizer>();
 
-        if (wheelCustomizer != null)
+        // Find the actual AR_R8_Customizer in the scene
+        GameObject[] allObjects =
+            FindObjectsByType<GameObject>(
+                FindObjectsInactive.Include,
+                FindObjectsSortMode.None
+            );
+
+        foreach (GameObject obj in allObjects)
         {
-            Debug.Log("WheelStyleUI: WheelCustomizer found!");
+            if (obj.name == "AR_R8_Customizer" ||
+                obj.name.StartsWith("AR_R8_Customizer"))
+            {
+                arR8Customizer = obj;
+
+                Debug.Log(
+                    "WheelStyleUI: AR_R8_Customizer FOUND = "
+                    + obj.name
+                );
+
+                FindWheelAnimatorInsideCar();
+
+                return;
+            }
         }
-        else
-        {
-            Debug.LogWarning("WheelStyleUI: WheelCustomizer NOT found!");
-        }
+
+        Debug.LogWarning(
+            "WheelStyleUI: AR_R8_Customizer NOT FOUND!"
+        );
     }
 
 
     // =========================================================
-    // COMPATIBILITY METHOD
+    // FIND NEW WHEEL ANIMATOR INSIDE CURRENT CAR
     // =========================================================
-    // RimPanelController and TapToPlace still call this method.
-    // Keep it here so those scripts compile.
 
-    public void ConnectToCurrentWheelAnimator()
+    private void FindWheelAnimatorInsideCar()
     {
-        Debug.Log(
-            "WheelStyleUI: ConnectToCurrentWheelAnimator() called."
-        );
+        if (arR8Customizer == null)
+        {
+            Debug.LogWarning(
+                "WheelStyleUI: Cannot find animator - AR_R8_Customizer is NULL!"
+            );
 
-        FindWheelCustomizer();
+            return;
+        }
+
+
+        WheelStyleAnimator animator =
+            arR8Customizer.GetComponentInChildren<WheelStyleAnimator>(true);
+
+
+        if (animator != null)
+        {
+            wheelStyleAnimator = animator;
+
+            Debug.Log(
+                "========================================"
+            );
+
+            Debug.Log(
+                "WheelStyleUI: CONNECTED TO CURRENT CAR"
+            );
+
+            Debug.Log(
+                "Car = " + arR8Customizer.name
+            );
+
+            Debug.Log(
+                "Animator = " + wheelStyleAnimator.name
+            );
+
+            Debug.Log(
+                "========================================"
+            );
+        }
+        else
+        {
+            Debug.LogError(
+                "WheelStyleUI: NO WheelStyleAnimator FOUND inside AR_R8_Customizer!"
+            );
+        }
     }
 
 
@@ -75,36 +160,24 @@ public class WheelStyleUI : MonoBehaviour
     public void ConnectToCurrentCar()
     {
         Debug.Log(
-            "WheelStyleUI: Connecting to current car..."
+            "WheelStyleUI: Connecting to AR_R8_Customizer..."
         );
 
-        TapToPlace tapToPlace =
-            FindAnyObjectByType<TapToPlace>();
+        FindCurrentCar();
+    }
 
-        if (tapToPlace != null)
-        {
-            GameObject car =
-                tapToPlace.GetPlacedCar();
 
-            if (car != null)
-            {
-                WheelCustomizer carCustomizer =
-                    car.GetComponentInChildren<WheelCustomizer>(true);
+    // =========================================================
+    // COMPATIBILITY METHOD
+    // =========================================================
 
-                if (carCustomizer != null)
-                {
-                    wheelCustomizer = carCustomizer;
+    public void ConnectToCurrentWheelAnimator()
+    {
+        Debug.Log(
+            "WheelStyleUI: ConnectToCurrentWheelAnimator()"
+        );
 
-                    Debug.Log(
-                        "WheelStyleUI: Connected to car WheelCustomizer!"
-                    );
-
-                    return;
-                }
-            }
-        }
-
-        FindWheelCustomizer();
+        ConnectToCurrentCar();
     }
 
 
@@ -145,81 +218,97 @@ public class WheelStyleUI : MonoBehaviour
 
 
     // =========================================================
-    // SELECT STYLE 1
+    // SELECT STYLE
     // =========================================================
 
-    public void SelectStyle1()
+    public void SelectStyle(int styleNumber)
     {
         Debug.Log(
-            "WheelStyleUI: SelectStyle1()"
+            "WheelStyleUI: SelectStyle(" +
+            styleNumber +
+            ")"
         );
 
-        if (wheelCustomizer == null)
+
+        // Make absolutely sure we have the correct animator
+        if (wheelStyleAnimator == null)
         {
-            FindWheelCustomizer();
+            Debug.Log(
+                "WheelStyleUI: Animator not connected. Connecting now..."
+            );
+
+            ConnectToCurrentCar();
         }
 
-        if (wheelCustomizer == null)
+
+        if (wheelStyleAnimator == null)
         {
             Debug.LogError(
-                "WheelStyleUI: WheelCustomizer NOT FOUND!"
+                "WheelStyleUI: CURRENT WheelStyleAnimator NOT FOUND!"
             );
 
             return;
         }
 
-        wheelCustomizer.ShowStyle1();
 
         Debug.Log(
-            "WheelStyleUI: Style 1 selected."
-        );
-    }
-
-
-    // =========================================================
-    // SELECT STYLE 2
-    // =========================================================
-
-    public void SelectStyle2()
-    {
-        Debug.Log(
-            "WheelStyleUI: SelectStyle2()"
+            "WheelStyleUI: Using animator = "
+            + wheelStyleAnimator.name
         );
 
-        if (wheelCustomizer == null)
+
+        switch (styleNumber)
         {
-            FindWheelCustomizer();
+            case 1:
+
+                wheelStyleAnimator.SelectStyle1();
+
+                break;
+
+
+            case 2:
+
+                wheelStyleAnimator.SelectStyle2();
+
+                break;
+
+
+            case 3:
+
+                wheelStyleAnimator.SelectStyle3();
+
+                break;
+
+
+            case 4:
+
+                wheelStyleAnimator.SelectStyle4();
+
+                break;
+
+
+            case 5:
+
+                wheelStyleAnimator.SelectStyle5();
+
+                break;
+
+
+            case 6:
+
+                wheelStyleAnimator.SelectStyle6();
+
+                break;
+
+
+            default:
+
+                Debug.LogWarning(
+                    "WheelStyleUI: Invalid style number = "
+                    + styleNumber
+                );
+
+                break;
         }
-
-        if (wheelCustomizer == null)
-        {
-            Debug.LogError(
-                "WheelStyleUI: WheelCustomizer NOT FOUND!"
-            );
-
-            return;
-        }
-
-        wheelCustomizer.ShowStyle2();
-
-        Debug.Log(
-            "WheelStyleUI: Style 2 selected."
-        );
-    }
-
-
-    // =========================================================
-    // OLD BUTTON NAMES
-    // =========================================================
-
-    public void Style1()
-    {
-        SelectStyle1();
-    }
-
-
-    public void Style2()
-    {
-        SelectStyle2();
     }
 }
