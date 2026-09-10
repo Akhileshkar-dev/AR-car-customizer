@@ -374,6 +374,9 @@ public class CarTextureChanger : MonoBehaviour
             }
         }
 
+        if (carColorChanger == null) carColorChanger = UnityEngine.Object.FindAnyObjectByType<CarColorChanger>();
+        if (carColorChanger != null) carColorChanger.ResetToDefaultPink();
+
         Debug.Log("Texture restored: Original");
     }
 

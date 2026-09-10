@@ -8,12 +8,14 @@ using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 
-[InitializeOnLoad]
+// [InitializeOnLoad] - Disabled to prevent automatic execution on editor startup
 public static class IntroSceneBuilder
 {
     private const string INTRO_SCENE_PATH = "Assets/Scenes/IntroScene.unity";
     private const string TARGET_MAIN_SCENE_DEFAULT = "MainScene";
 
+    // Disabled automatic startup execution
+    /*
     static IntroSceneBuilder()
     {
         EditorApplication.delayCall += () =>
@@ -24,6 +26,7 @@ public static class IntroSceneBuilder
             }
         };
     }
+    */
 
     [MenuItem("AR Customizer/Build Intro Scene")]
     public static void BuildIntroScene()
@@ -354,35 +357,7 @@ public static class IntroSceneBuilder
 
     private static TMP_FontAsset DetectTMPFontAsset()
     {
-        // 1. If Orbitron SDF asset exists, use it
-        string orbitronSdfPath = "Assets/UI/Intro/Orbitron SDF.asset";
-        if (File.Exists(orbitronSdfPath))
-        {
-            var asset = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(orbitronSdfPath);
-            if (asset != null) return asset;
-        }
-
-        // 2. Try loading and creating TMP_FontAsset from Orbitron.ttf
-        Font orbitronFont = AssetDatabase.LoadAssetAtPath<Font>("Assets/UI/Intro/Orbitron.ttf");
-        if (orbitronFont != null)
-        {
-            try
-            {
-                var newSdf = TMP_FontAsset.CreateFontAsset(orbitronFont);
-                if (newSdf != null)
-                {
-                    AssetDatabase.CreateAsset(newSdf, orbitronSdfPath);
-                    AssetDatabase.SaveAssets();
-                    return newSdf;
-                }
-            }
-            catch (System.Exception ex)
-            {
-                Debug.LogWarning($"IntroSceneBuilder: Dynamic font asset creation note: {ex.Message}");
-            }
-        }
-
-        // 3. Fallback to existing high-quality modern fonts already present in project
+        // Use existing high-quality modern fonts already present in project (e.g. Roboto-Bold SDF)
         string[] candidates = new string[]
         {
             "Assets/TextMesh Pro/Examples & Extras/Resources/Fonts & Materials/Roboto-Bold SDF.asset",

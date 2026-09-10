@@ -13,6 +13,9 @@ public class PanelManager : MonoBehaviour
     public GameObject frontBumperPanel;
     public GameObject rearBumperPanel;
     public GameObject carInfoPanel;
+    public GameObject interiorPanel;
+    public CarInteriorColorChanger interiorColorChanger;
+    public CarInteriorCameraController interiorCameraController;
 
     void Start()
     {
@@ -75,6 +78,16 @@ public class PanelManager : MonoBehaviour
             textureBtn.onClick.RemoveListener(OpenTexturePanel);
             textureBtn.onClick.AddListener(OpenTexturePanel);
         }
+
+        // 5. INTERIOR
+        Button interiorBtn = FindButtonInScene("InteriorButton");
+        if (interiorBtn != null)
+        {
+            interiorBtn.onClick.RemoveListener(OpenInteriorPanel);
+            interiorBtn.onClick.AddListener(OpenInteriorPanel);
+        }
+
+        BindInteriorPanelColorButtons();
     }
 
     private Button FindButtonInScene(string buttonName)
@@ -93,6 +106,42 @@ public class PanelManager : MonoBehaviour
         return null;
     }
 
+    private GameObject FindGameObjectInScene(string objectName)
+    {
+        GameObject activeObj = GameObject.Find(objectName);
+        if (activeObj != null) return activeObj;
+
+        // Unity 6 compatible search including inactive scene objects
+        Transform[] allTransforms = UnityEngine.Object.FindObjectsByType<Transform>(FindObjectsInactive.Include);
+        foreach (Transform t in allTransforms)
+        {
+            if (t != null && t.gameObject != null && t.gameObject.name == objectName)
+            {
+                return t.gameObject;
+            }
+        }
+
+        // Fallback: search root objects and their inactive children across loaded scenes
+        for (int i = 0; i < UnityEngine.SceneManagement.SceneManager.sceneCount; i++)
+        {
+            var scene = UnityEngine.SceneManagement.SceneManager.GetSceneAt(i);
+            if (!scene.isLoaded) continue;
+            foreach (GameObject root in scene.GetRootGameObjects())
+            {
+                Transform[] transforms = root.GetComponentsInChildren<Transform>(true);
+                foreach (Transform t in transforms)
+                {
+                    if (t != null && t.gameObject != null && t.gameObject.name == objectName)
+                    {
+                        return t.gameObject;
+                    }
+                }
+            }
+        }
+
+        return null;
+    }
+
     private void AutoLocatePanels()
     {
         if (colorPanel == null) colorPanel = GameObject.Find("ColorPanel");
@@ -102,6 +151,7 @@ public class PanelManager : MonoBehaviour
         if (spoilerPanel == null) spoilerPanel = GameObject.Find("SpoilerPanel");
         if (frontBumperPanel == null) frontBumperPanel = GameObject.Find("FrontBumperPanel");
         if (rearBumperPanel == null) rearBumperPanel = GameObject.Find("RearBumperPanel");
+        if (interiorPanel == null) interiorPanel = FindGameObjectInScene("InteriorPanel");
     }
 
     public void CloseAllPanelsExcept(GameObject panelToKeepOpen)
@@ -117,7 +167,8 @@ public class PanelManager : MonoBehaviour
             spoilerPanel,
             carInfoPanel,
             frontBumperPanel,
-            rearBumperPanel
+            rearBumperPanel,
+            interiorPanel
         };
 
         foreach (GameObject p in fieldPanels)
@@ -132,7 +183,7 @@ public class PanelManager : MonoBehaviour
         {
             "ColorPanel", "RimPanel", "CarInfoPanel", "TexturePanel",
             "BodyPanel", "SpoilerPanel", "FrontBumperPanel", "RearBumperPanel",
-            "RearDiffuserPanel", "SideSkirtsPanel", "HoodPanel", "ExhaustPanel"
+            "InteriorPanel", "RearDiffuserPanel", "SideSkirtsPanel", "HoodPanel", "ExhaustPanel"
         };
 
         foreach (string pName in allPanelNames)
@@ -141,6 +192,14 @@ public class PanelManager : MonoBehaviour
             if (pObj != null && pObj != panelToKeepOpen)
             {
                 pObj.SetActive(false);
+            }
+        }
+
+        if (panelToKeepOpen != interiorPanel)
+        {
+            if (interiorCameraController != null && interiorCameraController.IsInInteriorView)
+            {
+                interiorCameraController.ExitInteriorView();
             }
         }
 
@@ -319,6 +378,98 @@ public class PanelManager : MonoBehaviour
         frontBumperPanel.SetActive(true);
         frontBumperPanel.transform.SetAsLastSibling();
         Debug.Log("PanelManager: FrontBumperPanel opened");
+    }
+
+    public void BindInteriorPanelColorButtons()
+    {
+        if (interiorPanel == null) interiorPanel = FindGameObjectInScene("InteriorPanel");
+        if (interiorPanel == null) return;
+
+        if (interiorColorChanger == null)
+        {
+            interiorColorChanger = UnityEngine.Object.FindAnyObjectByType<CarInteriorColorChanger>();
+        }
+        if (interiorColorChanger == null)
+        {
+            interiorColorChanger = interiorPanel.GetComponent<CarInteriorColorChanger>();
+            if (interiorColorChanger == null)
+            {
+                interiorColorChanger = interiorPanel.AddComponent<CarInteriorColorChanger>();
+            }
+        }
+        interiorColorChanger.interiorPanel = interiorPanel;
+        interiorColorChanger.BindButtonsInPanel(interiorPanel);
+
+        // Setup Interior Category buttons (Seats, Dashboard, Door Panels, Steering, Accents)
+        CarInteriorMaterialController matCtrl = CarInteriorMaterialController.GetOrCreateActiveInstance();
+        if (matCtrl != null)
+        {
+            matCtrl.SetupCategoryUI(interiorPanel);
+            if (interiorColorChanger != null)
+            {
+                interiorColorChanger.materialController = matCtrl;
+            }
+        }
+
+        // Setup Interior Material Style buttons (Leather, Alcantara, Carbon Fiber, Brushed Metal, Gloss Black)
+        CarInteriorMaterialStyleController styleCtrl = CarInteriorMaterialStyleController.GetOrCreateActiveInstance();
+        if (styleCtrl != null)
+        {
+            styleCtrl.SetupStyleUI(interiorPanel);
+            styleCtrl.materialController = matCtrl;
+            styleCtrl.colorChanger = interiorColorChanger;
+        }
+    }
+
+    public CarInteriorCameraController GetOrAddInteriorCameraController()
+    {
+        if (interiorCameraController != null && interiorCameraController.gameObject.activeInHierarchy)
+        {
+            return interiorCameraController;
+        }
+
+        interiorCameraController = CarInteriorCameraController.GetOrCreateActiveInstance();
+        return interiorCameraController;
+    }
+
+    public void OpenInteriorPanel()
+    {
+        if (interiorPanel == null) interiorPanel = FindGameObjectInScene("InteriorPanel");
+        if (interiorPanel == null) return;
+
+        bool currentlyOpen = interiorPanel.activeSelf;
+        if (currentlyOpen)
+        {
+            interiorPanel.SetActive(false);
+            CarInteriorCameraController camCtrl = GetOrAddInteriorCameraController();
+            if (camCtrl != null) camCtrl.ExitInteriorView();
+            Debug.Log("PanelManager: InteriorPanel closed");
+            return;
+        }
+
+        BindInteriorPanelColorButtons();
+
+        // Default category remains Seats when Interior panel opens (Requirement 13)
+        CarInteriorMaterialController activeMatCtrl = CarInteriorMaterialController.GetOrCreateActiveInstance();
+        if (activeMatCtrl != null)
+        {
+            activeMatCtrl.SelectSeats();
+        }
+
+        CarInteriorMaterialStyleController activeStyleCtrl = CarInteriorMaterialStyleController.GetOrCreateActiveInstance();
+        if (activeStyleCtrl != null)
+        {
+            activeStyleCtrl.UpdateStyleButtonsUI();
+        }
+
+        CloseAllPanelsExcept(interiorPanel);
+        interiorPanel.SetActive(true);
+        interiorPanel.transform.SetAsLastSibling();
+
+        CarInteriorCameraController interiorCam = GetOrAddInteriorCameraController();
+        if (interiorCam != null) interiorCam.EnterInteriorView();
+
+        Debug.Log("PanelManager: InteriorPanel opened");
     }
 
     public GameObject CreateCarInfoPanelRuntime()

@@ -54,7 +54,11 @@ ehthumbs.db
 # Temporary / crash files
 sysinfo.txt
 *.stackdump
+*.log
 
 # Project root loose files
 /*.fbx
 .vsconfig
+
+# Library backups
+/[Ll]ibrary_Backup*/

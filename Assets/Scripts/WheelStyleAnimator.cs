@@ -1,3 +1,4 @@
+
 using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
@@ -847,6 +848,33 @@ public class WheelStyleAnimator : MonoBehaviour
     // =========================================================
     // RESET
     // =========================================================
+
+    public void RestoreDefaultWheelsImmediate()
+    {
+        if (activeAnimationCoroutine != null)
+        {
+            StopCoroutine(activeAnimationCoroutine);
+            activeAnimationCoroutine = null;
+        }
+
+        isAnimating = false;
+        InitializeRimMaterials();
+
+        ForceHideEverything();
+        RestoreOriginalPositions(defaultWheels);
+        RestoreOriginalScales(defaultWheels);
+
+        if (defaultParent != null)
+        {
+            defaultParent.gameObject.SetActive(true);
+            SetChildrenActive(defaultParent, true);
+        }
+
+        currentWheels = defaultWheels;
+        currentParent = defaultParent;
+
+        Debug.Log("WheelStyleAnimator: Restored default Rim Style 1 immediately");
+    }
 
     public void ResetWheelStyle()
     {

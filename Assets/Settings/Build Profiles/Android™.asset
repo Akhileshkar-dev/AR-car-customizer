@@ -23,6 +23,9 @@ MonoBehaviour:
   m_OverrideGlobalSceneList: 1
   m_Scenes:
   - m_enabled: 1
+    m_path: Assets/Scenes/IntroScene.unity
+    m_guid: c076b8a624465c14fa05f6b6e99acb91
+  - m_enabled: 1
     m_path: Assets/Scenes/MainScene.unity
     m_guid: 99c9720ab356a0642a771bea13969a05
   m_HasScriptingDefines: 0
@@ -56,7 +59,7 @@ MonoBehaviour:
         m_ExportAsGoogleAndroidProject: 0
         m_DebugSymbolLevel: 1
         m_DebugSymbolFormat: 5
-        m_CurrentDeploymentTargetId: 10BFA52F4X004PK
+        m_CurrentDeploymentTargetId: __builtin__target_default
         m_BuildType: 2
         m_LinkTimeOptimization: 0
         m_BuildAppBundle: 0

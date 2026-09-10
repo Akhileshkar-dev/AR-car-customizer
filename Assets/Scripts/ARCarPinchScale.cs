@@ -170,6 +170,10 @@ public class ARCarPinchScale : MonoBehaviour
     public void ResetScale()
     {
         isPinching = false;
+        if (tapToPlace != null && tapToPlace.GetOriginalPlacementScale() > 0f)
+        {
+            startingScale = tapToPlace.GetOriginalPlacementScale();
+        }
         currentScale = startingScale;
         targetScale = startingScale;
 

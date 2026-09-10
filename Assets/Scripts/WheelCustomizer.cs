@@ -315,7 +315,7 @@ public class WheelCustomizer : MonoBehaviour
     // STYLE 1 WITHOUT ANIMATION
     // =========================================================
 
-    private void ShowStyle1Instant()
+    public void ShowStyle1Instant()
     {
         // Show default wheels
 

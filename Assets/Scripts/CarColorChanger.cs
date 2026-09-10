@@ -4,8 +4,24 @@ public class CarColorChanger : MonoBehaviour
 {
     public Renderer[] bodyParts;
 
+    private void EnsureBodyParts()
+    {
+        if (bodyParts == null || bodyParts.Length == 0)
+        {
+            bodyParts = GetComponentsInChildren<Renderer>(true);
+        }
+    }
+
+    // Meshes strictly reserved for interior customization or protected mirror glass
+    private static readonly System.Collections.Generic.HashSet<string> InteriorAndProtectedMeshes =
+        new System.Collections.Generic.HashSet<string>(System.StringComparer.OrdinalIgnoreCase)
+    {
+        "Mesh34", "Mesh35", "Mesh36", "Mesh37", "Mesh38", "Mesh39", "Mesh40", "Mesh78"
+    };
+
     private void ChangeColor(Color newColor)
     {
+        EnsureBodyParts();
         if (bodyParts == null || bodyParts.Length == 0)
         {
             Debug.LogError("NO BODY PARTS ASSIGNED!");
@@ -15,6 +31,10 @@ public class CarColorChanger : MonoBehaviour
         foreach (Renderer body in bodyParts)
         {
             if (body == null)
+                continue;
+
+            // Target isolation: NEVER allow exterior color changes to cross-target interior meshes or mirror chrome glass
+            if (InteriorAndProtectedMeshes.Contains(body.gameObject.name))
                 continue;
 
             foreach (Material mat in body.materials)
@@ -74,10 +94,14 @@ public class CarColorChanger : MonoBehaviour
 
     private void CacheDefaultColor()
     {
-        if (hasCachedDefaultColor || bodyParts == null) return;
+        if (hasCachedDefaultColor) return;
+        EnsureBodyParts();
+        if (bodyParts == null) return;
         foreach (Renderer body in bodyParts)
         {
             if (body == null) continue;
+            if (InteriorAndProtectedMeshes.Contains(body.gameObject.name)) continue;
+
             foreach (Material mat in body.materials)
             {
                 if (mat != null && mat.name.Contains("body_color"))

@@ -26,6 +26,15 @@ public class TapToPlace : MonoBehaviour
     private float groundAnchorY = 0f;
     private Vector3 groundAnchorPosition = Vector3.zero;
 
+    private bool hasCapturedInitialSnapshot = false;
+    private Vector3 initialPlacementPosition = Vector3.zero;
+    private Quaternion initialPlacementRotation = Quaternion.identity;
+    private Quaternion initialPivotLocalRotation = Quaternion.identity;
+    private float initialPlacementScale = 0.03f;
+    private Vector3 initialCarLocalPosition = Vector3.zero;
+    private Quaternion initialCarLocalRotation = Quaternion.identity;
+    private Vector3 initialCarLocalScale = Vector3.one * 0.03f;
+
     private Vector3 originalPlacementPosition = Vector3.zero;
     private Quaternion originalPlacementRotation = Quaternion.identity;
     private float originalPlacementScale = 0.03f;
@@ -317,21 +326,55 @@ public class TapToPlace : MonoBehaviour
 
 
         // =====================================================
-        // CAPTURE ORIGINAL TRANSFORM BASELINE FOR RESET & SCALE
+        // CAPTURE PERSISTENT INITIAL PLACEMENT SNAPSHOT (FIRST TAP ONLY)
         // =====================================================
 
-        if (rotationPivot != null)
+        if (!hasCapturedInitialSnapshot)
         {
-            originalPlacementPosition = rotationPivot.transform.position;
-            originalPlacementRotation = rotationPivot.transform.localRotation;
-        }
-        originalPlacementScale = carScale;
+            if (rotationPivot != null)
+            {
+                initialPlacementPosition = rotationPivot.transform.position;
+                initialPlacementRotation = rotationPivot.transform.rotation;
+                initialPivotLocalRotation = rotationPivot.transform.localRotation;
+            }
+            else if (placedCar != null)
+            {
+                initialPlacementPosition = placedCar.transform.position;
+                initialPlacementRotation = placedCar.transform.rotation;
+                initialPivotLocalRotation = Quaternion.identity;
+            }
 
-        if (placedCar != null)
-        {
-            originalCarLocalPosition = placedCar.transform.localPosition;
-            originalCarLocalRotation = placedCar.transform.localRotation;
-            originalCarLocalScale = placedCar.transform.localScale;
+            originalPlacementPosition = initialPlacementPosition;
+            originalPlacementRotation = initialPlacementRotation;
+
+            if (placedCar != null)
+            {
+                initialCarLocalPosition = placedCar.transform.localPosition;
+                initialCarLocalRotation = placedCar.transform.localRotation;
+                initialCarLocalScale = placedCar.transform.localScale;
+                initialPlacementScale = placedCar.transform.localScale.x;
+
+                originalCarLocalPosition = initialCarLocalPosition;
+                originalCarLocalRotation = initialCarLocalRotation;
+                originalCarLocalScale = initialCarLocalScale;
+            }
+            else
+            {
+                initialPlacementScale = carScale > 0f ? carScale : 0.03f;
+                initialCarLocalScale = Vector3.one * initialPlacementScale;
+
+                originalCarLocalPosition = Vector3.zero;
+                originalCarLocalRotation = Quaternion.identity;
+                originalCarLocalScale = initialCarLocalScale;
+            }
+
+            originalPlacementScale = initialPlacementScale;
+            hasCapturedInitialSnapshot = true;
+
+            // Log captured baseline ONCE when the first placement occurs
+            Debug.Log($"[Initial State] Position captured: {initialPlacementPosition}");
+            Debug.Log($"[Initial State] Rotation captured: {initialPlacementRotation.eulerAngles}");
+            Debug.Log($"[Initial State] Scale captured: {initialCarLocalScale}");
         }
 
 
@@ -725,7 +768,7 @@ public class TapToPlace : MonoBehaviour
 
     public void RestoreCarToDefault()
     {
-        Debug.Log("TapToPlace: RestoreCarToDefault() started");
+        Debug.Log("[Reset] Starting complete initial-state reset");
 
         // 1. Close all customization panels
         PanelManager pm = UnityEngine.Object.FindAnyObjectByType<PanelManager>();
@@ -737,23 +780,6 @@ public class TapToPlace : MonoBehaviour
         if (placedCar == null || rotationPivot == null)
         {
             Debug.LogWarning("TapToPlace: No car currently placed to restore.");
-
-            if (arPlaneManager != null)
-                arPlaneManager.enabled = true;
-
-            planeDetected = false;
-            carPlaced = false;
-            groundAnchorY = 0f;
-            groundAnchorPosition = Vector3.zero;
-
-            if (detectionPanel != null)
-                detectionPanel.SetActive(true);
-
-            if (instructionText != null)
-            {
-                instructionText.text =
-                    "Move your phone slowly\nto detect a flat surface";
-            }
             return;
         }
 
@@ -772,26 +798,7 @@ public class TapToPlace : MonoBehaviour
             dragCtrl.StopDrag();
         }
 
-        // 3. Restore Transform: Position, Rotation, Scale, and Ground Contact
-        rotationPivot.transform.position = originalPlacementPosition;
-        rotationPivot.transform.localRotation = originalPlacementRotation;
-
-        placedCar.transform.localPosition = originalCarLocalPosition;
-        placedCar.transform.localRotation = originalCarLocalRotation;
-        placedCar.transform.localScale = originalCarLocalScale;
-
-        // 4. Reset Pinch Scale state
-        ARCarPinchScale pinchScale = GetComponent<ARCarPinchScale>();
-        if (pinchScale == null)
-        {
-            pinchScale = UnityEngine.Object.FindAnyObjectByType<ARCarPinchScale>();
-        }
-        if (pinchScale != null)
-        {
-            pinchScale.ResetScale();
-        }
-
-        // 5. Restore Default Pink Body Color
+        // 3. Restore Exterior: Default Pink Body Color and material state
         CarColorChanger colorChanger = placedCar.GetComponentInChildren<CarColorChanger>(true);
         if (colorChanger == null)
         {
@@ -801,33 +808,119 @@ public class TapToPlace : MonoBehaviour
         {
             colorChanger.ResetToDefaultPink();
         }
+        Debug.Log("[Reset] Restored factory exterior pink");
 
-        // 6. Restore Default Rim: Rim Style 1
+        // 4. Restore Wheels: Default Rim Style 1 (hide all replacements, activate 4 default wheels)
+        WheelStyleAnimator wheelAnimator = placedCar.GetComponentInChildren<WheelStyleAnimator>(true);
+        if (wheelAnimator == null)
+            wheelAnimator = UnityEngine.Object.FindAnyObjectByType<WheelStyleAnimator>();
+        if (wheelAnimator != null)
+        {
+            wheelAnimator.RestoreDefaultWheelsImmediate();
+        }
+
+        WheelCustomizer wheelCustomizer = placedCar.GetComponentInChildren<WheelCustomizer>(true);
+        if (wheelCustomizer == null)
+            wheelCustomizer = UnityEngine.Object.FindAnyObjectByType<WheelCustomizer>();
+        if (wheelCustomizer != null)
+        {
+            wheelCustomizer.ShowStyle1Instant();
+        }
+
         if (wheelStyleUI == null)
         {
             wheelStyleUI = UnityEngine.Object.FindAnyObjectByType<WheelStyleUI>();
         }
-        if (wheelStyleUI != null)
+        if (wheelStyleUI != null && wheelAnimator == null && wheelCustomizer == null)
         {
             wheelStyleUI.SelectStyle(1);
         }
-        else
-        {
-            WheelStyleAnimator wheelAnimator = placedCar.GetComponentInChildren<WheelStyleAnimator>(true);
-            if (wheelAnimator != null)
-            {
-                wheelAnimator.SelectStyle1();
-            }
-        }
+        Debug.Log("[Reset] Restored default Rim Style 1");
 
-        // 7. Restore Default Texture
+        // 5. Restore Exterior Texture to Original/Default
         CarTextureChanger textureChanger = UnityEngine.Object.FindAnyObjectByType<CarTextureChanger>();
         if (textureChanger != null)
         {
-            textureChanger.ApplyOriginal();
+            textureChanger.Original();
+        }
+        if (colorChanger != null)
+        {
+            colorChanger.ResetToDefaultPink();
+        }
+        Debug.Log("[Reset] Restored default exterior texture");
+
+        // 6. Restore Interior Materials & Colors to Factory Baseline
+        CarInteriorMaterialStyleController styleCtrl = CarInteriorMaterialStyleController.GetOrCreateActiveInstance();
+        if (styleCtrl != null)
+        {
+            styleCtrl.RestoreAllToDefault();
+            styleCtrl.ClearAllStyles();
         }
 
-        // 8. Restore Default Body Customizations (Spoiler & Bumpers)
+        CarInteriorColorChanger intColorChanger = placedCar.GetComponentInChildren<CarInteriorColorChanger>(true);
+        if (intColorChanger == null)
+        {
+            intColorChanger = UnityEngine.Object.FindAnyObjectByType<CarInteriorColorChanger>();
+        }
+        if (intColorChanger != null)
+        {
+            intColorChanger.ResetToDefault();
+        }
+
+        CarInteriorMaterialController intMatCtrl = CarInteriorMaterialController.GetOrCreateActiveInstance();
+        if (intMatCtrl != null)
+        {
+            intMatCtrl.SelectCategory(InteriorMaterialCategory.Seats);
+        }
+        Debug.Log("[Reset] Restored factory interior");
+
+        // 7. Restore Initial Position (from first placement snapshot)
+        if (hasCapturedInitialSnapshot)
+        {
+            if (rotationPivot != null)
+            {
+                rotationPivot.transform.position = initialPlacementPosition;
+            }
+            if (placedCar != null)
+            {
+                placedCar.transform.localPosition = initialCarLocalPosition;
+            }
+        }
+        Debug.Log("[Reset] Restored initial position");
+
+        // 8. Restore Initial Rotation (exact first placement rotation / normal 180°)
+        if (hasCapturedInitialSnapshot)
+        {
+            if (rotationPivot != null)
+            {
+                rotationPivot.transform.localRotation = initialPivotLocalRotation;
+            }
+            if (placedCar != null)
+            {
+                placedCar.transform.localRotation = initialCarLocalRotation;
+            }
+        }
+        Debug.Log("[Reset] Restored initial rotation");
+
+        // 9. Restore Initial Scale (from first placement snapshot)
+        if (hasCapturedInitialSnapshot && placedCar != null)
+        {
+            placedCar.transform.localScale = initialCarLocalScale;
+        }
+        ARCarPinchScale pinchScale = GetComponent<ARCarPinchScale>();
+        if (pinchScale == null)
+            pinchScale = UnityEngine.Object.FindAnyObjectByType<ARCarPinchScale>();
+        if (pinchScale != null)
+        {
+            pinchScale.ResetScale();
+            if (hasCapturedInitialSnapshot)
+            {
+                pinchScale.UpdateHorizontalAnchor(initialPlacementPosition.x, initialPlacementPosition.z, groundAnchorY);
+            }
+        }
+        Debug.Log("[Reset] Restored initial scale");
+
+        // 10. Restore Body Customizations (Spoiler & Bumpers)
         CarSpoilerCustomizer spoilerCustomizer = placedCar.GetComponentInChildren<CarSpoilerCustomizer>(true);
         if (spoilerCustomizer == null)
             spoilerCustomizer = UnityEngine.Object.FindAnyObjectByType<CarSpoilerCustomizer>();
@@ -852,7 +945,15 @@ public class TapToPlace : MonoBehaviour
             rearBumperCustomizer.ResetBumperToDefault();
         }
 
-        Debug.Log("TapToPlace: COMPLETE RESTORE TO DEFAULT CAR STATE SUCCESSFUL!");
+        // 11. Restore Camera: Exit Interior View immediately if active
+        CarInteriorCameraController interiorCam = CarInteriorCameraController.GetOrCreateActiveInstance();
+        if (interiorCam != null)
+        {
+            interiorCam.ExitInteriorViewImmediate();
+        }
+        Debug.Log("[Reset] Exited interior camera");
+
+        Debug.Log("[Reset] Complete initial-state reset finished");
     }
 
     // =========================================================
