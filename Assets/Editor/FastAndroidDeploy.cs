@@ -32,6 +32,7 @@ public static class FastAndroidDeploy
         string[] scenes = new string[]
         {
             "Assets/Scenes/IntroScene.unity",
+            "Assets/Scenes/CarSelectionScene.unity",
             "Assets/Scenes/MainScene.unity"
         };
 

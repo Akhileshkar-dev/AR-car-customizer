@@ -26,6 +26,9 @@ MonoBehaviour:
     m_path: Assets/Scenes/IntroScene.unity
     m_guid: c076b8a624465c14fa05f6b6e99acb91
   - m_enabled: 1
+    m_path: Assets/Scenes/CarSelectionScene.unity
+    m_guid: 568f39c0b30e3ff4b86b94ffb6d5f052
+  - m_enabled: 1
     m_path: Assets/Scenes/MainScene.unity
     m_guid: 99c9720ab356a0642a771bea13969a05
   m_HasScriptingDefines: 0

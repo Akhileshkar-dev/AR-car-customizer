@@ -8,8 +8,8 @@ using UnityEngine.UI;
 public class IntroSceneController : MonoBehaviour
 {
     [Header("Scene Transition Target")]
-    [Tooltip("The exact name of the Main Menu / AR experience scene to transition into")]
-    public string targetMainMenuScene = "MainScene";
+    [Tooltip("The exact name of the next scene to transition into after Intro")]
+    public string targetMainMenuScene = "CarSelectionScene";
 
     [Header("Timing Configuration")]
     [Tooltip("Duration of the final fade out before scene change")]
@@ -246,7 +246,7 @@ public class IntroSceneController : MonoBehaviour
             return targetMainMenuScene;
         }
 
-        return "MainScene";
+        return "CarSelectionScene";
     }
 
     private IEnumerator FailsafeTimer()

@@ -629,7 +629,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 5d393b1844ecefa4faafe488b9104890, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::IntroSceneController
-  targetMainMenuScene: MainScene
+  targetMainMenuScene: CarSelectionScene
   fadeOutDuration: 0.5
   titleTMP: {fileID: 2114539740}
   subtitleTMP: {fileID: 2091593046}
