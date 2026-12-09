@@ -92,6 +92,10 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::CarSelectionCard
   carIndex: 0
   selectButton: {fileID: 2911285510784143432}
+  carNameText: {fileID: 4299802673952898989}
+  carThumbnailImage: {fileID: 8512081775762277902}
+  selectButtonText: {fileID: 7213742459438403189}
+  cardBackgroundImage: {fileID: 1133895084128323182}
 --- !u!1 &2504872974524900998
 GameObject:
   m_ObjectHideFlags: 0

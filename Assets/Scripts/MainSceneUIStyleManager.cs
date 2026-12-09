@@ -69,7 +69,7 @@ public class MainSceneUIStyleManager : MonoBehaviour
         if (!Application.isPlaying) return;
 
         Scene currentScene = gameObject.scene;
-        if (currentScene.IsValid() && currentScene.name.Equals("IntroScene", StringComparison.OrdinalIgnoreCase))
+        if (!currentScene.IsValid() || !currentScene.name.Equals("MainScene", StringComparison.OrdinalIgnoreCase))
         {
             Destroy(this);
             return;
@@ -840,7 +840,7 @@ public class MainSceneUIStyleManager : MonoBehaviour
 
     private static void InitializeProceduralSprites()
     {
-        if (panelSprite != null) return;
+        if (panelSprite != null && panelSprite.texture != null) return;
 
         panelSprite = CreateRoundedRectSprite(96, 96, 24, PalettePanelGraphite, PalettePanelBorder, 1.5f);
         bottomMenuSprite = CreateRoundedRectSprite(96, 96, 28, PaletteBgNearBlack, PalettePanelBorder, 1.5f);
@@ -969,6 +969,16 @@ public class MainSceneUIStyleManager : MonoBehaviour
             }
         }
         generatedTextures.Clear();
+
+        panelSprite = null;
+        bottomMenuSprite = null;
+        buttonMutedSprite = null;
+        buttonActiveSprite = null;
+        buttonCaptureSprite = null;
+        buttonResetSprite = null;
+        circleSwatchSprite = null;
+        pillTabSprite = null;
+        detectionCardSprite = null;
     }
 
     // ========================================================
@@ -982,7 +992,7 @@ public class MainSceneUIStyleManager : MonoBehaviour
         SceneManager.sceneLoaded += OnSceneLoaded;
 
         Scene currentScene = SceneManager.GetActiveScene();
-        if (currentScene.IsValid() && currentScene.name.Equals("IntroScene", StringComparison.OrdinalIgnoreCase))
+        if (!currentScene.IsValid() || !currentScene.name.Equals("MainScene", StringComparison.OrdinalIgnoreCase))
         {
             return;
         }
@@ -992,7 +1002,7 @@ public class MainSceneUIStyleManager : MonoBehaviour
 
     private static void OnSceneLoaded(Scene scene, LoadSceneMode mode)
     {
-        if (scene.name.Equals("IntroScene", StringComparison.OrdinalIgnoreCase))
+        if (!scene.IsValid() || !scene.name.Equals("MainScene", StringComparison.OrdinalIgnoreCase))
         {
             return;
         }
@@ -1003,7 +1013,7 @@ public class MainSceneUIStyleManager : MonoBehaviour
     public static MainSceneUIStyleManager EnsureStyleManagerActive()
     {
         Scene currentScene = SceneManager.GetActiveScene();
-        if (currentScene.IsValid() && currentScene.name.Equals("IntroScene", StringComparison.OrdinalIgnoreCase))
+        if (!currentScene.IsValid() || !currentScene.name.Equals("MainScene", StringComparison.OrdinalIgnoreCase))
         {
             return null;
         }
@@ -1011,7 +1021,7 @@ public class MainSceneUIStyleManager : MonoBehaviour
         Canvas canvas = UnityEngine.Object.FindAnyObjectByType<Canvas>();
         if (canvas == null) return null;
 
-        if (canvas.gameObject.scene.name.Equals("IntroScene", StringComparison.OrdinalIgnoreCase))
+        if (!canvas.gameObject.scene.name.Equals("MainScene", StringComparison.OrdinalIgnoreCase))
         {
             return null;
         }

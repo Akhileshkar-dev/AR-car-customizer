@@ -79,6 +79,16 @@ public class TapToPlace : MonoBehaviour
     {
         Debug.Log("TapToPlace: STARTED");
 
+        if (SelectedCarSession.HasSelectedCar)
+        {
+            pointPrefab = SelectedCarSession.SelectedCar.CarPrefab;
+            if (SelectedCarSession.SelectedCar.DefaultARScale > 0f)
+            {
+                carScale = SelectedCarSession.SelectedCar.DefaultARScale;
+            }
+            Debug.Log($"TapToPlace: Loaded selected car '{SelectedCarSession.SelectedCar.CarName}' (scale={carScale})");
+        }
+
         if (GetComponent<ARCarPinchScale>() == null)
         {
             gameObject.AddComponent<ARCarPinchScale>();
