@@ -29,6 +29,7 @@ public class TapToPlace : MonoBehaviour
     private bool hasCapturedInitialSnapshot = false;
     private Vector3 initialPlacementPosition = Vector3.zero;
     private Quaternion initialPlacementRotation = Quaternion.identity;
+    private Vector3 initialPivotLocalPosition = Vector3.zero;
     private Quaternion initialPivotLocalRotation = Quaternion.identity;
     private float initialPlacementScale = 0.03f;
     private Vector3 initialCarLocalPosition = Vector3.zero;
@@ -37,6 +38,7 @@ public class TapToPlace : MonoBehaviour
 
     private Vector3 originalPlacementPosition = Vector3.zero;
     private Quaternion originalPlacementRotation = Quaternion.identity;
+    private Vector3 originalPivotLocalPosition = Vector3.zero;
     private float originalPlacementScale = 0.03f;
     private Vector3 originalCarLocalPosition = Vector3.zero;
     private Quaternion originalCarLocalRotation = Quaternion.identity;
@@ -54,6 +56,16 @@ public class TapToPlace : MonoBehaviour
 
     private bool planeDetected = false;
     private bool carPlaced = false;
+
+    private ARCarDragController dragController;
+
+    // Tracking state debouncing
+    private bool hasAcquiredTrackingOnce = false;
+    private bool isDebouncedTrackingLost = false;
+    private float trackingLostTimer = 0f;
+    private float trackingRecoveredTimer = 0f;
+    private const float TRACKING_LOST_DEBOUNCE_TIME = 0.35f;
+    private const float TRACKING_RECOVER_DEBOUNCE_TIME = 0.20f;
 
     private static List<ARRaycastHit> hits =
         new List<ARRaycastHit>();
@@ -77,12 +89,25 @@ public class TapToPlace : MonoBehaviour
             gameObject.AddComponent<ARCarDragController>();
         }
 
+        dragController = GetComponent<ARCarDragController>();
+        if (dragController == null)
+            dragController = FindAnyObjectByType<ARCarDragController>();
+
+        if (arSession == null)
+            arSession = FindAnyObjectByType<ARSession>();
+
+        if (arRaycastManager == null)
+            arRaycastManager = FindAnyObjectByType<ARRaycastManager>();
         if (arRaycastManager == null)
             Debug.LogError("TapToPlace: Raycast Manager missing!");
 
         if (arPlaneManager == null)
+            arPlaneManager = FindAnyObjectByType<ARPlaneManager>();
+        if (arPlaneManager == null)
             Debug.LogError("TapToPlace: Plane Manager missing!");
 
+        if (arAnchorManager == null)
+            arAnchorManager = FindAnyObjectByType<ARAnchorManager>();
         if (arAnchorManager == null)
             Debug.LogError("TapToPlace: Anchor Manager missing!");
 
@@ -95,9 +120,10 @@ public class TapToPlace : MonoBehaviour
 
         if (instructionText != null)
         {
-            instructionText.text =
-                "Move your phone slowly\nto detect a flat surface";
+            instructionText.text = "Scan the floor to detect a plane";
         }
+
+        ButtonPressFeedback.EnsureAttachedToAllTargetButtons();
     }
 
 
@@ -107,6 +133,13 @@ public class TapToPlace : MonoBehaviour
 
     private void Update()
     {
+        // 1. Update tracking state & debouncing (Read-Only)
+        UpdateTrackingState();
+
+        // 2. Update instruction message state machine (Read-Only)
+        UpdateInstructionUI();
+
+        // 3. Placement logic
         if (carPlaced)
             return;
 
@@ -120,6 +153,139 @@ public class TapToPlace : MonoBehaviour
 
 
     // =========================================================
+    // TRACKING STATE DEBOUNCE
+    // =========================================================
+
+    private void UpdateTrackingState()
+    {
+        bool rawTrackingLost = IsARTrackingLost();
+
+        if (rawTrackingLost)
+        {
+            trackingRecoveredTimer = 0f;
+            trackingLostTimer += Time.deltaTime;
+            if (trackingLostTimer >= TRACKING_LOST_DEBOUNCE_TIME)
+            {
+                isDebouncedTrackingLost = true;
+            }
+        }
+        else
+        {
+            trackingLostTimer = 0f;
+            trackingRecoveredTimer += Time.deltaTime;
+            if (trackingRecoveredTimer >= TRACKING_RECOVER_DEBOUNCE_TIME)
+            {
+                isDebouncedTrackingLost = false;
+            }
+        }
+    }
+
+    private bool IsARTrackingLost()
+    {
+        // 1. If session has not yet tracked once, it is still starting up, not lost
+        if (!hasAcquiredTrackingOnce)
+        {
+            if (ARSession.state == ARSessionState.SessionTracking ||
+                (arSession != null && arSession.subsystem != null && arSession.subsystem.trackingState == TrackingState.Tracking))
+            {
+                hasAcquiredTrackingOnce = true;
+            }
+            return false;
+        }
+
+        // 2. Query notTrackingReason from subsystem or session
+        NotTrackingReason reason = ARSession.notTrackingReason;
+        if (arSession != null && arSession.subsystem != null)
+        {
+            reason = arSession.subsystem.notTrackingReason;
+        }
+
+        if (reason == NotTrackingReason.InsufficientFeatures ||
+            reason == NotTrackingReason.InsufficientLight ||
+            reason == NotTrackingReason.ExcessiveMotion ||
+            reason == NotTrackingReason.Relocalizing)
+        {
+            return true;
+        }
+
+        // 3. Query trackingState from subsystem or session
+        if (arSession != null && arSession.subsystem != null)
+        {
+            if (arSession.subsystem.trackingState == TrackingState.None ||
+                arSession.subsystem.trackingState == TrackingState.Limited)
+            {
+                return true;
+            }
+        }
+        else if (ARSession.state != ARSessionState.SessionTracking)
+        {
+            return true;
+        }
+
+        return false;
+    }
+
+
+    // =========================================================
+    // INSTRUCTION MESSAGE STATE MACHINE (READ-ONLY)
+    // =========================================================
+
+    private void UpdateInstructionUI()
+    {
+        // Cache dragController reference if needed
+        if (dragController == null)
+            dragController = GetComponent<ARCarDragController>();
+        if (dragController == null)
+            dragController = FindAnyObjectByType<ARCarDragController>();
+
+        // 0. While user is actively dragging the car, keep messages hidden
+        if (dragController != null && dragController.IsDragging)
+        {
+            if (detectionPanel != null && detectionPanel.activeSelf)
+                detectionPanel.SetActive(false);
+            return;
+        }
+
+        // 1. Tracking lost / insufficient tracking has top priority when active
+        if (isDebouncedTrackingLost)
+        {
+            ShowInstructionMessage("Don't move the camera");
+            return;
+        }
+
+        // 2. Car is placed: hide placement detection message
+        if (carPlaced)
+        {
+            if (detectionPanel != null && detectionPanel.activeSelf)
+                detectionPanel.SetActive(false);
+            return;
+        }
+
+        // 3. Valid plane detected + car not placed
+        if (planeDetected)
+        {
+            ShowInstructionMessage("Plane detected \u2014 tap to place a car");
+            return;
+        }
+
+        // 4. No valid plane yet: searching for plane
+        ShowInstructionMessage("Scan the floor to detect a plane");
+    }
+
+    private void ShowInstructionMessage(string message)
+    {
+        if (detectionPanel != null && !detectionPanel.activeSelf)
+        {
+            detectionPanel.SetActive(true);
+        }
+
+        if (instructionText != null && instructionText.text != message)
+        {
+            instructionText.text = message;
+        }
+    }
+
+    // =========================================================
     // CHECK PLANE
     // =========================================================
 
@@ -130,7 +296,8 @@ public class TapToPlace : MonoBehaviour
 
         foreach (ARPlane plane in arPlaneManager.trackables)
         {
-            if (plane.trackingState == TrackingState.Tracking)
+            if (plane.trackingState == TrackingState.Tracking &&
+                (plane.alignment == PlaneAlignment.HorizontalUp || plane.alignment == PlaneAlignment.HorizontalDown))
             {
                 if (!planeDetected)
                 {
@@ -139,12 +306,6 @@ public class TapToPlace : MonoBehaviour
                     Debug.Log(
                         "TapToPlace: PLANE DETECTED!"
                     );
-
-                    if (instructionText != null)
-                    {
-                        instructionText.text =
-                            "PLANE DETECTED!\n\nTAP TO PLACE CAR";
-                    }
                 }
 
                 return;
@@ -246,44 +407,7 @@ public class TapToPlace : MonoBehaviour
 
 
         // =====================================================
-        // CREATE ANCHOR
-        // =====================================================
-
-        placedAnchor = null;
-
-        if (arAnchorManager != null &&
-            arAnchorManager.descriptor != null &&
-            arAnchorManager.descriptor.supportsTrackableAttachments)
-        {
-            placedAnchor =
-                arAnchorManager.AttachAnchor(
-                    hitPlane,
-                    hitPose
-                );
-
-            Debug.Log(
-                "TapToPlace: PLANE ATTACHED ANCHOR CREATED"
-            );
-        }
-
-        if (placedAnchor == null)
-        {
-            Debug.LogWarning(
-                "TapToPlace: Could not attach anchor to plane."
-            );
-
-            return;
-        }
-
-        Debug.Log(
-            "TapToPlace: ANCHOR POSITION = " +
-            placedAnchor.transform.position
-        );
-
-
-
-        // =====================================================
-        // CREATE CAR & APPLY SCALE AND ROTATION
+        // 1. CREATE CAR & APPLY SCALE AND ROTATION
         // =====================================================
 
         placedCar =
@@ -312,40 +436,43 @@ public class TapToPlace : MonoBehaviour
 
 
         // =====================================================
-        // CREATE SHOWROOM PIVOT & COMPLETE HIERARCHY FIRST
+        // 2. CREATE SHOWROOM PIVOT & GROUND CAR
         // =====================================================
 
         CreateShowroomPivot(hitPose.position.y);
-
-
-        // =====================================================
-        // FINAL GROUNDING BASED ON ACTIVE DEFAULT WHEEL GEOMETRY
-        // =====================================================
 
         PerformFinalGrounding(hitPose.position.y);
 
 
         // =====================================================
-        // CAPTURE PERSISTENT INITIAL PLACEMENT SNAPSHOT (FIRST TAP ONLY)
+        // 3. CREATE STANDALONE PERSISTENT WORLD AR ANCHOR
+        // (DO NOT ATTACH OR PARENT TO ARPLANE)
+        // =====================================================
+
+        Vector3 finalGroundedPos = rotationPivot != null ? rotationPivot.transform.position : hitPose.position;
+        Quaternion finalGroundedRot = rotationPivot != null ? rotationPivot.transform.rotation : hitPose.rotation;
+
+        CommitNewAnchor(finalGroundedPos, finalGroundedRot);
+
+
+        // =====================================================
+        // 4. CAPTURE PERSISTENT INITIAL PLACEMENT SNAPSHOT & LOCK
         // =====================================================
 
         if (!hasCapturedInitialSnapshot)
         {
+            initialPlacementPosition = finalGroundedPos;
+            initialPlacementRotation = finalGroundedRot;
+
             if (rotationPivot != null)
             {
-                initialPlacementPosition = rotationPivot.transform.position;
-                initialPlacementRotation = rotationPivot.transform.rotation;
+                initialPivotLocalPosition = rotationPivot.transform.localPosition;
                 initialPivotLocalRotation = rotationPivot.transform.localRotation;
-            }
-            else if (placedCar != null)
-            {
-                initialPlacementPosition = placedCar.transform.position;
-                initialPlacementRotation = placedCar.transform.rotation;
-                initialPivotLocalRotation = Quaternion.identity;
             }
 
             originalPlacementPosition = initialPlacementPosition;
             originalPlacementRotation = initialPlacementRotation;
+            originalPivotLocalPosition = initialPivotLocalPosition;
 
             if (placedCar != null)
             {
@@ -371,26 +498,35 @@ public class TapToPlace : MonoBehaviour
             originalPlacementScale = initialPlacementScale;
             hasCapturedInitialSnapshot = true;
 
-            // Log captured baseline ONCE when the first placement occurs
-            Debug.Log($"[Initial State] Position captured: {initialPlacementPosition}");
+            // Log locked state once on first placement
+            Debug.Log($"[Placement Lock] Initial world position locked: {initialPlacementPosition}");
             Debug.Log($"[Initial State] Rotation captured: {initialPlacementRotation.eulerAngles}");
             Debug.Log($"[Initial State] Scale captured: {initialCarLocalScale}");
         }
 
 
         // =====================================================
-        // PLACEMENT COMPLETE & STABILIZE
+        // 5. PLACEMENT COMPLETE & ENABLE INTENTIONAL DRAG
         // =====================================================
 
         carPlaced = true;
 
+        ARCarDragController dragCtrl = GetComponent<ARCarDragController>();
+        if (dragCtrl == null) dragCtrl = FindAnyObjectByType<ARCarDragController>();
+        if (dragCtrl != null)
+        {
+            dragCtrl.enabled = true;
+            dragCtrl.isPositionLocked = false;
+            dragCtrl.ResetDragState();
+        }
+
         Debug.Log(
-            "TapToPlace: CAR PLACEMENT COMPLETE"
+            "TapToPlace: CAR PLACEMENT COMPLETE - ANCHORED IN REAL-WORLD TRACKING SPACE"
         );
 
 
         // =====================================================
-        // HIDE DETECTION PANEL & AR PLANES
+        // 6. HIDE DETECTION PANEL & AR PLANES (MAINTAIN TRACKING)
         // =====================================================
 
         if (detectionPanel != null)
@@ -403,14 +539,9 @@ public class TapToPlace : MonoBehaviour
             planeHider.HidePlanes();
         }
 
-        if (arPlaneManager != null)
-        {
-            arPlaneManager.enabled = false;
-        }
-
 
         // =====================================================
-        // CONNECT WHEEL UI
+        // 7. CONNECT WHEEL UI
         // =====================================================
 
         if (wheelStyleUI != null)
@@ -424,7 +555,7 @@ public class TapToPlace : MonoBehaviour
     // FINAL EXACT GROUNDING (DEFAULT WHEELS GEOMETRY BASED)
     // =========================================================
 
-    private void PerformFinalGrounding(float targetGroundY)
+    public void PerformFinalGrounding(float targetGroundY)
     {
         if (placedCar == null)
             return;
@@ -618,14 +749,6 @@ public class TapToPlace : MonoBehaviour
                 0f
             );
 
-        if (placedAnchor != null)
-        {
-            rotationPivot.transform.SetParent(
-                placedAnchor.transform,
-                true
-            );
-        }
-
         // Add trigger BoxCollider to rotationPivot for reliable touch/drag detection
         if (allRenderers.Length > 0)
         {
@@ -761,6 +884,16 @@ public class TapToPlace : MonoBehaviour
         return originalCarLocalScale;
     }
 
+    public Vector3 GetOriginalPivotLocalPosition()
+    {
+        return originalPivotLocalPosition;
+    }
+
+    public ARAnchor GetPlacedAnchor()
+    {
+        return placedAnchor;
+    }
+
 
     // =========================================================
     // COMPLETE RESTORE TO DEFAULT CAR STATE
@@ -795,7 +928,8 @@ public class TapToPlace : MonoBehaviour
             dragCtrl = UnityEngine.Object.FindAnyObjectByType<ARCarDragController>();
         if (dragCtrl != null)
         {
-            dragCtrl.StopDrag();
+            dragCtrl.CancelDrag();
+            dragCtrl.ResetDragState();
         }
 
         // 3. Restore Exterior: Default Pink Body Color and material state
@@ -874,35 +1008,25 @@ public class TapToPlace : MonoBehaviour
         }
         Debug.Log("[Reset] Restored factory interior");
 
-        // 7. Restore Initial Position (from first placement snapshot)
+        // 7. Restore Initial Position & Rotation (from first placement snapshot)
         if (hasCapturedInitialSnapshot)
         {
-            if (rotationPivot != null)
-            {
-                rotationPivot.transform.position = initialPlacementPosition;
-            }
-            if (placedCar != null)
-            {
-                placedCar.transform.localPosition = initialCarLocalPosition;
-            }
-        }
-        Debug.Log("[Reset] Restored initial position");
+            CommitNewAnchor(initialPlacementPosition, initialPlacementRotation);
 
-        // 8. Restore Initial Rotation (exact first placement rotation / normal 180°)
-        if (hasCapturedInitialSnapshot)
-        {
             if (rotationPivot != null)
             {
+                rotationPivot.transform.localPosition = initialPivotLocalPosition;
                 rotationPivot.transform.localRotation = initialPivotLocalRotation;
             }
             if (placedCar != null)
             {
+                placedCar.transform.localPosition = initialCarLocalPosition;
                 placedCar.transform.localRotation = initialCarLocalRotation;
             }
         }
-        Debug.Log("[Reset] Restored initial rotation");
+        Debug.Log("[Reset] Restored initial position and rotation at standalone anchor");
 
-        // 9. Restore Initial Scale (from first placement snapshot)
+        // 8. Restore Initial Scale (from first placement snapshot)
         if (hasCapturedInitialSnapshot && placedCar != null)
         {
             placedCar.transform.localScale = initialCarLocalScale;
@@ -953,7 +1077,95 @@ public class TapToPlace : MonoBehaviour
         }
         Debug.Log("[Reset] Exited interior camera");
 
+        // 12. Re-arm ARCarDragController after complete reset
+        if (dragCtrl == null)
+            dragCtrl = GetComponent<ARCarDragController>();
+        if (dragCtrl == null)
+            dragCtrl = UnityEngine.Object.FindAnyObjectByType<ARCarDragController>();
+        if (dragCtrl != null)
+        {
+            dragCtrl.enabled = true;
+            dragCtrl.isPositionLocked = false;
+            dragCtrl.ResetDragState();
+            Debug.Log("[Reset] Drag controller re-armed");
+        }
+
         Debug.Log("[Reset] Complete initial-state reset finished");
+    }
+
+    // =========================================================
+    // COMMIT STANDALONE AR ANCHOR
+    // =========================================================
+
+    public void CommitNewAnchor(Vector3 worldPos, Quaternion worldRot)
+    {
+        if (arAnchorManager == null)
+        {
+            arAnchorManager = FindAnyObjectByType<ARAnchorManager>();
+        }
+
+        // 1. Keep track of previous anchor
+        ARAnchor oldAnchor = placedAnchor;
+
+        // 2. Create NEW dedicated standalone Anchor GameObject at exact grounded world pose
+        // (Decoupled completely from ARPlane trackables)
+        GameObject anchorObj = new GameObject("AR_CarAnchor");
+        anchorObj.transform.SetPositionAndRotation(worldPos, worldRot);
+
+        ARAnchor newAnchor = null;
+        if (arAnchorManager != null && arAnchorManager.enabled)
+        {
+            newAnchor = anchorObj.AddComponent<ARAnchor>();
+        }
+
+        Transform newAnchorTransform = newAnchor != null ? newAnchor.transform : anchorObj.transform;
+
+        // 3. Parent ShowroomRotationPivot to the NEW anchor using worldPositionStays = true
+        if (rotationPivot != null)
+        {
+            rotationPivot.transform.SetParent(newAnchorTransform, true);
+        }
+
+        // 4. Update placedAnchor reference
+        placedAnchor = newAnchor;
+
+        // Keep ground anchor tracking variables synchronized with this anchor
+        groundAnchorPosition = worldPos;
+        groundAnchorY = worldPos.y;
+
+        // 5. Only then destroy / retire the OLD anchor
+        if (oldAnchor != null && oldAnchor != newAnchor)
+        {
+            Destroy(oldAnchor.gameObject);
+        }
+
+        Debug.Log($"[AR STABILITY] Standalone AR Anchor committed at: {worldPos} (Decoupled from ARPlane)");
+    }
+
+    // =========================================================
+    // RESTORE PREVIOUS ANCHORED RELATIONSHIP (DRAG CANCELLED)
+    // =========================================================
+
+    public void RestorePreviousAnchor(Vector3 previousPos, Quaternion previousRot)
+    {
+        if (rotationPivot != null)
+        {
+            Transform anchorTransform = placedAnchor != null ? placedAnchor.transform : null;
+            if (anchorTransform == null)
+            {
+                GameObject existing = GameObject.Find("AR_CarAnchor");
+                if (existing != null) anchorTransform = existing.transform;
+            }
+
+            if (anchorTransform != null)
+            {
+                rotationPivot.transform.SetParent(anchorTransform, true);
+            }
+            rotationPivot.transform.position = previousPos;
+            rotationPivot.transform.rotation = previousRot;
+        }
+
+        Debug.Log($"[AR STABILITY] Drag cancelled: ShowroomRotationPivot restored to existing anchor at {previousPos}");
     }
 
     // =========================================================

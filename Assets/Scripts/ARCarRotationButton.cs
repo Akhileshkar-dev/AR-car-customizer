@@ -8,6 +8,7 @@ public class ARCarRotationButton : MonoBehaviour
     public float rotationDuration = 0.4f;
 
     private bool isRotating = false;
+    public bool IsRotating => isRotating;
 
 
     // =========================================================
@@ -20,6 +21,13 @@ public class ARCarRotationButton : MonoBehaviour
         Debug.Log(
             "ARCarRotationButton: RotateCurrentCar()"
         );
+
+        ARCarDragController dragCtrl = FindAnyObjectByType<ARCarDragController>();
+        if (dragCtrl != null && dragCtrl.IsDragging)
+        {
+            Debug.Log("ARCarRotationButton: Drag is active, rotation blocked.");
+            return;
+        }
 
         TapToPlace tapToPlace =
             FindAnyObjectByType<TapToPlace>();

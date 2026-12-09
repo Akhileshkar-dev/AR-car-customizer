@@ -15,23 +15,41 @@ public class ARCarDragController : MonoBehaviour
     public ARCarPinchScale pinchScale;
 
     [Header("Drag Settings")]
-    [Tooltip("Smoothing speed when moving car across AR floor")]
+    [Tooltip("Smoothing speed when moving car across AR floor during drag preview")]
     public float smoothSpeed = 22f;
+
+    [Tooltip("Minimum drag distance in screen pixels to initiate drag preview")]
+    public float dragThresholdPixels = 20f;
+
+    [Header("Placement Lock")]
+    [Tooltip("When true, positional dragging is disabled.")]
+    public bool isPositionLocked = false;
 
     private GameObject targetCar;
     private GameObject rotationPivot;
+
+    private ARCarRotationButton rotationButton;
+    private CarInteriorCameraController interiorCameraController;
+
+    // Stage A: Drag preview state
     private bool isDragging = false;
+    public bool IsDragging => isDragging;
+
+    private bool isPotentialDrag = false;
+    private Vector2 dragStartScreenPos = Vector2.zero;
+    private Vector3 preDragPivotPos = Vector3.zero;
+    private Quaternion preDragPivotRot = Quaternion.identity;
+
     private Vector3 dragOffset = Vector3.zero;
     private float currentGroundY = 0f;
-    private float h0 = 0f;
-    private float baseScale = 0.03f;
+    private float groundedHeightOffset = 0f;
 
     private static List<ARRaycastHit> s_Hits = new List<ARRaycastHit>();
 
     private void Awake()
     {
         // Enforce single active instance
-        ARCarDragController[] existing = FindObjectsByType<ARCarDragController>();
+        ARCarDragController[] existing = FindObjectsByType<ARCarDragController>(FindObjectsSortMode.None);
         if (existing.Length > 1 && existing[0] != this)
         {
             Destroy(this);
@@ -46,51 +64,75 @@ public class ARCarDragController : MonoBehaviour
 
     private void OnDisable()
     {
+        CancelDrag();
         EnhancedTouchSupport.Disable();
-        isDragging = false;
     }
 
     private void Start()
+    {
+        InitializeReferences();
+    }
+
+    public void InitializeReferences()
     {
         if (tapToPlace == null) tapToPlace = FindAnyObjectByType<TapToPlace>();
         if (arRaycastManager == null) arRaycastManager = FindAnyObjectByType<ARRaycastManager>();
         if (pinchScale == null) pinchScale = GetComponent<ARCarPinchScale>();
         if (pinchScale == null) pinchScale = FindAnyObjectByType<ARCarPinchScale>();
+        if (rotationButton == null) rotationButton = FindAnyObjectByType<ARCarRotationButton>();
+        if (interiorCameraController == null) interiorCameraController = CarInteriorCameraController.GetOrCreateActiveInstance();
+        if (tapToPlace != null)
+        {
+            targetCar = tapToPlace.GetPlacedCar();
+            rotationPivot = tapToPlace.GetRotationPivot();
+            if (tapToPlace.GetGroundAnchorY() != 0f) currentGroundY = tapToPlace.GetGroundAnchorY();
+        }
     }
 
     private void Update()
     {
+        // Re-check references dynamically if not yet assigned
         if (tapToPlace == null) tapToPlace = FindAnyObjectByType<TapToPlace>();
-        if (arRaycastManager == null) arRaycastManager = FindAnyObjectByType<ARRaycastManager>();
-        if (pinchScale == null) pinchScale = GetComponent<ARCarPinchScale>();
-
         if (tapToPlace == null || !tapToPlace.IsCarPlaced())
         {
             isDragging = false;
+            isPotentialDrag = false;
             return;
         }
 
-        targetCar = tapToPlace.GetPlacedCar();
-        rotationPivot = tapToPlace.GetRotationPivot();
-
-        if (targetCar == null || rotationPivot == null)
-        {
-            isDragging = false;
-            return;
-        }
-
-        baseScale = tapToPlace.GetCarScale();
-        if (baseScale <= 0f) baseScale = 0.03f;
+        if (targetCar == null) targetCar = tapToPlace.GetPlacedCar();
+        if (rotationPivot == null) rotationPivot = tapToPlace.GetRotationPivot();
 
         HandleDragInput();
     }
 
     private void HandleDragInput()
     {
-        // Check if touch is over UI buttons or panels
-        if (IsAnyTouchOverUI())
+        if (isPositionLocked)
         {
-            isDragging = false;
+            CancelDrag();
+            return;
+        }
+
+        // Camera Interior mode takes absolute priority over dragging
+        if (interiorCameraController == null)
+        {
+            interiorCameraController = CarInteriorCameraController.GetOrCreateActiveInstance();
+        }
+        if (interiorCameraController != null && interiorCameraController.IsInInteriorView)
+        {
+            CancelDrag();
+            return;
+        }
+
+        // Car rotation button takes priority
+        if (rotationButton == null)
+        {
+            rotationButton = FindAnyObjectByType<ARCarRotationButton>();
+        }
+        if (rotationButton != null && rotationButton.IsRotating)
+        {
+            CancelDrag();
             return;
         }
 
@@ -142,97 +184,154 @@ public class ARCarDragController : MonoBehaviour
             }
         }
 
-        // Rule 8: If 2 or more touches are active, or pinch is in progress, pinch takes absolute priority
+        // MULTI-TOUCH RULE: If 2 or more touches are active, or pinch is in progress, cancel drag immediately
         if (activeTouchCount > 1 || (pinchScale != null && pinchScale.IsPinching))
         {
-            isDragging = false;
+            CancelDrag();
             return;
         }
 
-        // If no touches or finger released, stop dragging
+        // Handle finger lifted or no touches
         if (activeTouchCount == 0 || touchPhase == 2)
         {
-            isDragging = false;
+            if (isDragging)
+            {
+                // STAGE B — COMMIT ON RELEASE
+                CommitDrag();
+            }
+            else
+            {
+                // Was just a tap or released without dragging past threshold
+                isPotentialDrag = false;
+                isDragging = false;
+            }
             return;
         }
 
-        // Handle touch down on car to initiate drag
+        // UI TOUCH PROTECTION: Do not begin drag if touching UI
         if (touchPhase == 0)
         {
-            TryStartDrag(touchPos);
+            if (IsAnyTouchOverUI())
+            {
+                isPotentialDrag = false;
+                isDragging = false;
+                return;
+            }
+
+            TryStartTouchOnCar(touchPos);
             return;
         }
 
-        // Handle active drag movement
-        if (isDragging && touchPhase == 1)
+        // Handle active movement or stationary held touch
+        if (touchPhase == 1)
         {
-            ExecuteDrag(touchPos);
+            if (isPotentialDrag && !isDragging)
+            {
+                // Check if finger moved beyond drag threshold to initiate intentional drag
+                float threshold = Screen.dpi > 0 ? Mathf.Max(dragThresholdPixels, 0.15f * Screen.dpi) : dragThresholdPixels;
+                if (Vector2.Distance(touchPos, dragStartScreenPos) >= threshold)
+                {
+                    // Threshold exceeded: Enter STAGE A — DRAG PREVIEW
+                    StartDragPreview(touchPos);
+                }
+            }
+            else if (isDragging)
+            {
+                // Continuously update preview position in world space
+                ExecuteDragPreview(touchPos);
+            }
         }
     }
 
-    private void TryStartDrag(Vector2 screenPos)
+    private void TryStartTouchOnCar(Vector2 screenPos)
     {
         Camera cam = Camera.main;
         if (cam == null) return;
 
         Ray ray = cam.ScreenPointToRay(screenPos);
 
-        // Verify touch started on the car (Rule 11 & 12)
+        // Verify touch started directly on the car (bounds or colliders)
         if (!IsTouchOnCar(ray))
         {
+            isPotentialDrag = false;
             isDragging = false;
             return;
         }
 
-        // Calculate initial contact point on ground plane
+        isPotentialDrag = true;
+        isDragging = false;
+        dragStartScreenPos = screenPos;
+    }
+
+    private void StartDragPreview(Vector2 screenPos)
+    {
+        Camera cam = Camera.main;
+        if (cam == null || rotationPivot == null || targetCar == null)
+        {
+            isPotentialDrag = false;
+            isDragging = false;
+            return;
+        }
+
+        Ray ray = cam.ScreenPointToRay(screenPos);
         Vector3 planePoint;
         if (RaycastGroundPlane(screenPos, ray, out planePoint))
         {
             currentGroundY = planePoint.y;
-            Vector3 pivotPos = rotationPivot.transform.position;
 
-            // Preserve natural touch offset from car center (Rule 13)
-            dragOffset = new Vector3(pivotPos.x - planePoint.x, 0f, pivotPos.z - planePoint.z);
+            // Capture exact world transform before drag
+            preDragPivotPos = rotationPivot.transform.position;
+            preDragPivotRot = rotationPivot.transform.rotation;
 
-            // Compute ground height offset parameters
-            float initialPivotY = tapToPlace.GetOriginalPlacementPosition().y;
-            float initialGroundY = tapToPlace.GetGroundAnchorY();
-            h0 = initialPivotY - initialGroundY;
+            // Preserve natural touch offset from car center
+            dragOffset = new Vector3(preDragPivotPos.x - planePoint.x, 0f, preDragPivotPos.z - planePoint.z);
+
+            // Ground-aware height offset
+            groundedHeightOffset = preDragPivotPos.y - currentGroundY;
+
+            // STAGE A: Temporarily unparent ShowroomRotationPivot from standalone anchor
+            // THE STANDALONE AR_CarAnchor REMAINS COMPLETELY STATIONARY AT ITS WORLD LOCATION!
+            rotationPivot.transform.SetParent(null, true);
 
             isDragging = true;
-            Debug.Log("ARCarDragController: Drag started from current car position");
+            isPotentialDrag = false;
+
+            Debug.Log("[Drag] Intentional drag started");
+        }
+        else
+        {
+            isPotentialDrag = false;
+            isDragging = false;
         }
     }
 
-    private void ExecuteDrag(Vector2 screenPos)
+    private void ExecuteDragPreview(Vector2 screenPos)
     {
         Camera cam = Camera.main;
         if (cam == null || rotationPivot == null || targetCar == null) return;
 
         Ray ray = cam.ScreenPointToRay(screenPos);
-
         Vector3 planePoint;
         if (RaycastGroundPlane(screenPos, ray, out planePoint))
         {
             currentGroundY = planePoint.y;
 
-            // Target ground position with preserved drag offset
+            // Calculate target position on floor with preserved drag offset
             float targetX = planePoint.x + dragOffset.x;
             float targetZ = planePoint.z + dragOffset.z;
+            float targetY = currentGroundY + groundedHeightOffset;
 
-            // Ground-aware height compensation at current scale (Rule 3 & 5)
-            float currentScale = targetCar.transform.localScale.x;
-            float scaleRatio = baseScale > 0f ? (currentScale / baseScale) : 1f;
-            float targetY = currentGroundY + (h0 * scaleRatio);
-
-            Vector3 currentPos = rotationPivot.transform.position;
             Vector3 desiredPos = new Vector3(targetX, targetY, targetZ);
 
-            // Smoothly move car to new ground position (Rule 14)
+            // Smoothly move car to new ground position
+            Vector3 currentPos = rotationPivot.transform.position;
             Vector3 newPos = Vector3.Lerp(currentPos, desiredPos, 1f - Mathf.Exp(-smoothSpeed * Time.deltaTime));
             rotationPivot.transform.position = newPos;
 
-            // Sync updated horizontal position to pinch controller (Rule 18)
+            // Maintain exact car rotation during positional drag
+            rotationPivot.transform.rotation = preDragPivotRot;
+
+            // Sync updated horizontal position to pinch controller
             if (pinchScale != null)
             {
                 pinchScale.UpdateHorizontalAnchor(newPos.x, newPos.z, currentGroundY);
@@ -240,17 +339,91 @@ public class ARCarDragController : MonoBehaviour
         }
     }
 
+    private void CommitDrag()
+    {
+        if (!isDragging)
+        {
+            isPotentialDrag = false;
+            return;
+        }
+
+        isDragging = false;
+        isPotentialDrag = false;
+
+        if (rotationPivot == null || tapToPlace == null) return;
+
+        // 1. Exact wheel grounding at release location
+        tapToPlace.PerformFinalGrounding(currentGroundY);
+
+        // 2. Final grounded world pose
+        Vector3 finalGroundedPos = rotationPivot.transform.position;
+        Quaternion finalGroundedRot = rotationPivot.transform.rotation;
+
+        // 3. STAGE B — COMMIT ON RELEASE:
+        // - Creates NEW standalone AR_CarAnchor at final world pose
+        // - Parents ShowroomRotationPivot to the NEW anchor (worldPositionStays = true)
+        // - Updates placedAnchor
+        // - Only then destroys / retires the OLD anchor
+        tapToPlace.CommitNewAnchor(finalGroundedPos, finalGroundedRot);
+
+        // 4. Update pinch controller horizontal anchor
+        if (pinchScale != null)
+        {
+            pinchScale.UpdateHorizontalAnchor(finalGroundedPos.x, finalGroundedPos.z, currentGroundY);
+        }
+
+        Debug.Log("[Drag] New anchor committed");
+    }
+
+    public void CancelDrag()
+    {
+        if (isDragging)
+        {
+            isDragging = false;
+            isPotentialDrag = false;
+
+            // Restore previous anchored relationship and position
+            if (tapToPlace != null)
+            {
+                tapToPlace.RestorePreviousAnchor(preDragPivotPos, preDragPivotRot);
+            }
+            else if (rotationPivot != null)
+            {
+                rotationPivot.transform.position = preDragPivotPos;
+                rotationPivot.transform.rotation = preDragPivotRot;
+            }
+
+            if (pinchScale != null)
+            {
+                pinchScale.UpdateHorizontalAnchor(preDragPivotPos.x, preDragPivotPos.z, currentGroundY);
+            }
+
+            Debug.Log("[ARCarDragController] Drag cancelled: restored previous anchored position.");
+        }
+        else
+        {
+            isPotentialDrag = false;
+        }
+    }
+
     private bool RaycastGroundPlane(Vector2 screenPos, Ray ray, out Vector3 groundPoint)
     {
-        // 1. ARRaycastManager against detected planes (Rule 4)
+        // 1. ARRaycastManager against detected horizontal planes
         if (arRaycastManager != null && arRaycastManager.Raycast(screenPos, s_Hits, TrackableType.PlaneWithinPolygon | TrackableType.PlaneWithinBounds))
         {
-            groundPoint = s_Hits[0].pose.position;
-            return true;
+            for (int i = 0; i < s_Hits.Count; i++)
+            {
+                ARPlane plane = s_Hits[i].trackable as ARPlane;
+                if (plane == null || plane.alignment == PlaneAlignment.HorizontalUp || plane.alignment == PlaneAlignment.HorizontalDown)
+                {
+                    groundPoint = s_Hits[i].pose.position;
+                    return true;
+                }
+            }
         }
 
         // 2. Fallback: mathematical horizontal plane at current floor height
-        float groundLevel = tapToPlace != null ? tapToPlace.GetGroundAnchorY() : rotationPivot.transform.position.y;
+        float groundLevel = currentGroundY != 0f ? currentGroundY : (tapToPlace != null ? tapToPlace.GetGroundAnchorY() : (rotationPivot != null ? rotationPivot.transform.position.y : 0f));
         Plane horizontalPlane = new Plane(Vector3.up, new Vector3(0f, groundLevel, 0f));
         if (horizontalPlane.Raycast(ray, out float enter))
         {
@@ -337,6 +510,35 @@ public class ARCarDragController : MonoBehaviour
 
     public void StopDrag()
     {
+        if (isDragging)
+        {
+            CommitDrag();
+        }
+        else
+        {
+            isPotentialDrag = false;
+            isDragging = false;
+        }
+    }
+
+    public void ResetDragState()
+    {
         isDragging = false;
+        isPotentialDrag = false;
+        dragStartScreenPos = Vector2.zero;
+        dragOffset = Vector3.zero;
+        preDragPivotPos = Vector3.zero;
+        preDragPivotRot = Quaternion.identity;
+        groundedHeightOffset = 0f;
+        isPositionLocked = false;
+        s_Hits.Clear();
+
+        InitializeReferences();
+    }
+
+    public void SetPositionLock(bool locked)
+    {
+        isPositionLocked = locked;
+        if (locked) CancelDrag();
     }
 }

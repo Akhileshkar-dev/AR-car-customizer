@@ -4,6 +4,17 @@ using UnityEngine.UI;
 
 public class PanelManager : MonoBehaviour
 {
+    /// <summary>
+    /// Event fired whenever any customization panel opens, closes, or transitions.
+    /// Used by MainSceneUIStyleManager to reactively highlight the active bottom navigation button.
+    /// </summary>
+    public static event Action OnPanelStateChanged;
+
+    public static void NotifyPanelStateChanged()
+    {
+        OnPanelStateChanged?.Invoke();
+    }
+
     [Header("Panels")]
     public GameObject colorPanel;
     public GameObject rimPanel;
@@ -21,12 +32,14 @@ public class PanelManager : MonoBehaviour
     {
         BindAllButtonListeners();
         AutoLocatePanels();
+        SetupBottomButtonFeedback();
     }
 
     void OnEnable()
     {
         BindAllButtonListeners();
         AutoLocatePanels();
+        SetupBottomButtonFeedback();
     }
 
     private void BindAllButtonListeners()
@@ -88,6 +101,31 @@ public class PanelManager : MonoBehaviour
         }
 
         BindInteriorPanelColorButtons();
+    }
+
+    private void SetupBottomButtonFeedback()
+    {
+        string[] bottomButtonNames = new string[]
+        {
+            "ColorButton",
+            "RimButton",
+            "InteriorButton",
+            "TextureButton",
+            "CaptureButton",
+            "ResetButton",
+            "WheelButton",
+            "InfoButton",
+            "BodyButton"
+        };
+
+        foreach (string btnName in bottomButtonNames)
+        {
+            Button btn = FindButtonInScene(btnName);
+            if (btn != null)
+            {
+                ButtonPressFeedback.GetOrCreate(btn.gameObject);
+            }
+        }
     }
 
     private Button FindButtonInScene(string buttonName)
@@ -204,6 +242,7 @@ public class PanelManager : MonoBehaviour
         }
 
         Debug.Log("PanelManager: Closed all panels");
+        NotifyPanelStateChanged();
     }
 
     public void CloseAllPanels()
@@ -221,6 +260,7 @@ public class PanelManager : MonoBehaviour
         {
             colorPanel.SetActive(false);
             Debug.Log("PanelManager: ColorPanel closed");
+            NotifyPanelStateChanged();
             return;
         }
 
@@ -228,6 +268,7 @@ public class PanelManager : MonoBehaviour
         colorPanel.SetActive(true);
         colorPanel.transform.SetAsLastSibling();
         Debug.Log("PanelManager: ColorPanel opened");
+        NotifyPanelStateChanged();
     }
 
     public void OpenRimPanel()
@@ -240,6 +281,7 @@ public class PanelManager : MonoBehaviour
         {
             rimPanel.SetActive(false);
             Debug.Log("PanelManager: RimPanel closed");
+            NotifyPanelStateChanged();
             return;
         }
 
@@ -254,6 +296,7 @@ public class PanelManager : MonoBehaviour
         }
 
         Debug.Log("PanelManager: RimPanel opened");
+        NotifyPanelStateChanged();
     }
 
     public void OpenBodyPanel()
@@ -270,6 +313,7 @@ public class PanelManager : MonoBehaviour
         {
             bodyPanel.SetActive(false);
             Debug.Log("PanelManager: BodyPanel closed");
+            NotifyPanelStateChanged();
             return;
         }
 
@@ -277,6 +321,7 @@ public class PanelManager : MonoBehaviour
         bodyPanel.SetActive(true);
         bodyPanel.transform.SetAsLastSibling();
         Debug.Log("PanelManager: BodyPanel opened");
+        NotifyPanelStateChanged();
     }
 
     public void OpenInfoPanel()
@@ -300,6 +345,7 @@ public class PanelManager : MonoBehaviour
             // INFO IS ALREADY OPEN -> ONLY CLOSE IT.
             carInfoPanel.SetActive(false);
             Debug.Log("PanelManager: InfoPanel closed");
+            NotifyPanelStateChanged();
             return;
         }
 
@@ -315,6 +361,7 @@ public class PanelManager : MonoBehaviour
         }
 
         Debug.Log("PanelManager: InfoPanel opened");
+        NotifyPanelStateChanged();
     }
 
     public void OpenTexturePanel()
@@ -327,6 +374,7 @@ public class PanelManager : MonoBehaviour
         {
             texturePanel.SetActive(false);
             Debug.Log("PanelManager: TexturePanel closed");
+            NotifyPanelStateChanged();
             return;
         }
 
@@ -334,6 +382,7 @@ public class PanelManager : MonoBehaviour
         texturePanel.SetActive(true);
         texturePanel.transform.SetAsLastSibling();
         Debug.Log("PanelManager: TexturePanel opened");
+        NotifyPanelStateChanged();
     }
 
     public void OpenSpoilerPanel()
@@ -444,6 +493,7 @@ public class PanelManager : MonoBehaviour
             CarInteriorCameraController camCtrl = GetOrAddInteriorCameraController();
             if (camCtrl != null) camCtrl.ExitInteriorView();
             Debug.Log("PanelManager: InteriorPanel closed");
+            NotifyPanelStateChanged();
             return;
         }
 
@@ -470,6 +520,7 @@ public class PanelManager : MonoBehaviour
         if (interiorCam != null) interiorCam.EnterInteriorView();
 
         Debug.Log("PanelManager: InteriorPanel opened");
+        NotifyPanelStateChanged();
     }
 
     public GameObject CreateCarInfoPanelRuntime()

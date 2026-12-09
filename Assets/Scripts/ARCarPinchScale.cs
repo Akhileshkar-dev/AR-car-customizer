@@ -144,16 +144,8 @@ public class ARCarPinchScale : MonoBehaviour
 
                 // 2. Center-scaling compensation:
                 // Counteracts model origin offset so the car expands/shrinks outward from its visual center
+                // The showroom rotation pivot remains strictly locked to the AR anchor at ground level
                 targetCar.transform.localPosition = initialCarLocalPos * scaleRatio;
-
-                // 3. Ground contact compensation:
-                // Maintains lowest wheel point on the groundAnchorY plane without affecting X/Z
-                GameObject pivot = tapToPlace != null ? tapToPlace.GetRotationPivot() : null;
-                if (pivot != null)
-                {
-                    float targetY = groundAnchorY + (h0 * scaleRatio);
-                    pivot.transform.position = new Vector3(initialPivotWorldPos.x, targetY, initialPivotWorldPos.z);
-                }
             }
         }
     }
@@ -188,12 +180,6 @@ public class ARCarPinchScale : MonoBehaviour
         {
             targetCar.transform.localScale = Vector3.one * startingScale;
             targetCar.transform.localPosition = initialCarLocalPos;
-
-            GameObject pivot = tapToPlace != null ? tapToPlace.GetRotationPivot() : null;
-            if (pivot != null)
-            {
-                pivot.transform.position = initialPivotWorldPos;
-            }
         }
     }
 

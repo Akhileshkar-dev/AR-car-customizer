@@ -1,9 +1,19 @@
 using System;
 using System.Collections;
+using System.Collections.Generic;
 using System.IO;
 using UnityEngine;
 using UnityEngine.UI;
 
+/// <summary>
+/// Premium Automotive Showroom Capture System.
+/// Provides a polished photo-mode experience:
+///   1. Saves the visibility state of all UI elements (BottomMenu, panels, DetectionPanel)
+///   2. Hides UI for a clean AR screenshot
+///   3. Captures and saves to Gallery (Android) or persistent storage (Editor)
+///   4. Restores exact pre-capture UI state
+///   5. Shows a premium animated "PHOTO CAPTURED" notification with shutter flash
+/// </summary>
 public class ARCarCapture : MonoBehaviour
 {
     [Header("UI References (Optional - Auto-Discovered)")]
@@ -13,13 +23,28 @@ public class ARCarCapture : MonoBehaviour
     public Text toastText;
 
     private bool isCapturing = false;
-    private GameObject createdToastUI;
-    private Text createdToastText;
+
+    // Premium notification UI (created at runtime)
+    private GameObject notificationRoot;
+    private CanvasGroup notificationCanvasGroup;
+    private RectTransform notificationRect;
+
+    // Shutter flash overlay
+    private GameObject flashOverlay;
+    private Image flashImage;
+
+    // UI state tracking for precise save/restore
+    private struct UIElementState
+    {
+        public GameObject gameObject;
+        public bool wasActive;
+    }
 
     void Start()
     {
         InitializeCaptureButton();
-        CreateToastUIIfNeeded();
+        CreatePremiumNotificationUI();
+        CreateShutterFlashOverlay();
     }
 
     private void InitializeCaptureButton()
@@ -70,27 +95,31 @@ public class ARCarCapture : MonoBehaviour
             return;
         }
 
-        PanelManager pm = UnityEngine.Object.FindAnyObjectByType<PanelManager>();
-        if (pm != null)
-        {
-            pm.CloseAllPanels();
-        }
-
-        StartCoroutine(CaptureRoutine());
+        StartCoroutine(PremiumCaptureRoutine());
     }
 
-    private IEnumerator CaptureRoutine()
+    // ================================================================
+    // Premium Capture Flow
+    // ================================================================
+
+    private IEnumerator PremiumCaptureRoutine()
     {
         isCapturing = true;
 
-        // Temporarily hide UI canvas for clean AR screenshot
+        // ---- PHASE 1: Save UI visibility state ----
+        List<UIElementState> savedStates = SaveUIVisibilityStates();
+        Debug.Log($"ARCarCapture: Saved visibility state for {savedStates.Count} UI elements.");
+
+        // ---- PHASE 2: Hide ALL UI for clean screenshot ----
         if (mainCanvas != null)
         {
             mainCanvas.enabled = false;
         }
 
+        // Wait for the frame to render without UI
         yield return new WaitForEndOfFrame();
 
+        // ---- PHASE 3: Capture the screenshot ----
         Texture2D screenshot = null;
         bool success = false;
         string savedPath = "";
@@ -135,24 +164,122 @@ public class ARCarCapture : MonoBehaviour
                 Destroy(screenshot);
             }
 
-            // Immediately restore UI Canvas
+            // ---- PHASE 4: Restore UI canvas ----
             if (mainCanvas != null)
             {
                 mainCanvas.enabled = true;
             }
         }
 
+        // ---- PHASE 5: Restore exact pre-capture UI state ----
+        RestoreUIVisibilityStates(savedStates);
+        Debug.Log("ARCarCapture: UI visibility state restored.");
+
+        // ---- PHASE 6: Premium feedback ----
         if (success)
         {
-            ShowToast("Photo Saved ✓");
+            // Trigger shutter flash then notification
+            StartCoroutine(ShutterFlashRoutine());
+            StartCoroutine(PremiumNotificationRoutine("PHOTO CAPTURED"));
         }
         else
         {
-            ShowToast("Unable to save photo");
+            StartCoroutine(PremiumNotificationRoutine("UNABLE TO SAVE"));
         }
 
         isCapturing = false;
     }
+
+    // ================================================================
+    // UI State Save / Restore
+    // ================================================================
+
+    private List<UIElementState> SaveUIVisibilityStates()
+    {
+        List<UIElementState> states = new List<UIElementState>();
+
+        // Track BottomMenu
+        AddStateIfFound(states, "BottomMenu");
+
+        // Track DetectionPanel (instruction UI)
+        AddStateIfFound(states, "DetectionPanel");
+
+        // Track all customization panels
+        string[] panelNames = new string[]
+        {
+            "ColorPanel", "RimPanel", "TexturePanel", "InteriorPanel",
+            "CarInfoPanel", "BodyPanel", "SpoilerPanel",
+            "FrontBumperPanel", "RearBumperPanel",
+            "RearDiffuserPanel", "SideSkirtsPanel", "HoodPanel", "ExhaustPanel"
+        };
+
+        foreach (string name in panelNames)
+        {
+            AddStateIfFound(states, name);
+        }
+
+        // Track the capture toast itself (should be hidden during capture)
+        if (notificationRoot != null)
+        {
+            states.Add(new UIElementState
+            {
+                gameObject = notificationRoot,
+                wasActive = notificationRoot.activeSelf
+            });
+        }
+
+        return states;
+    }
+
+    private void AddStateIfFound(List<UIElementState> states, string objectName)
+    {
+        // Search active objects first
+        GameObject obj = GameObject.Find(objectName);
+
+        // Also search inactive objects via canvas hierarchy
+        if (obj == null)
+        {
+            Canvas[] canvases = Resources.FindObjectsOfTypeAll<Canvas>();
+            foreach (Canvas c in canvases)
+            {
+                if (c == null) continue;
+                Transform[] transforms = c.GetComponentsInChildren<Transform>(true);
+                foreach (Transform t in transforms)
+                {
+                    if (t != null && t.gameObject.name.Equals(objectName, StringComparison.OrdinalIgnoreCase))
+                    {
+                        obj = t.gameObject;
+                        break;
+                    }
+                }
+                if (obj != null) break;
+            }
+        }
+
+        if (obj != null)
+        {
+            states.Add(new UIElementState
+            {
+                gameObject = obj,
+                wasActive = obj.activeSelf
+            });
+        }
+    }
+
+    private void RestoreUIVisibilityStates(List<UIElementState> states)
+    {
+        foreach (UIElementState state in states)
+        {
+            if (state.gameObject != null)
+            {
+                state.gameObject.SetActive(state.wasActive);
+            }
+        }
+    }
+
+    // ================================================================
+    // Android Gallery Save (Preserved Exactly)
+    // ================================================================
 
 #if UNITY_ANDROID && !UNITY_EDITOR
     private string SaveToAndroidGallery(byte[] imageBytes, string fileName)
@@ -220,68 +347,235 @@ public class ARCarCapture : MonoBehaviour
     }
 #endif
 
-    private void CreateToastUIIfNeeded()
-    {
-        if (toastText != null) return;
+    // ================================================================
+    // Premium Shutter Flash Effect
+    // ================================================================
 
+    private void CreateShutterFlashOverlay()
+    {
         Canvas targetCanvas = mainCanvas != null ? mainCanvas : UnityEngine.Object.FindAnyObjectByType<Canvas>();
         if (targetCanvas == null) return;
 
-        createdToastUI = new GameObject("CaptureToastUI");
-        createdToastUI.transform.SetParent(targetCanvas.transform, false);
+        flashOverlay = new GameObject("CaptureFlashOverlay");
+        flashOverlay.transform.SetParent(targetCanvas.transform, false);
 
-        RectTransform rect = createdToastUI.AddComponent<RectTransform>();
-        rect.anchorMin = new Vector2(0.5f, 0.85f);
-        rect.anchorMax = new Vector2(0.5f, 0.85f);
-        rect.anchoredPosition = Vector2.zero;
-        rect.sizeDelta = new Vector2(280, 50);
+        RectTransform rt = flashOverlay.AddComponent<RectTransform>();
+        rt.anchorMin = Vector2.zero;
+        rt.anchorMax = Vector2.one;
+        rt.offsetMin = Vector2.zero;
+        rt.offsetMax = Vector2.zero;
 
-        Image bg = createdToastUI.AddComponent<Image>();
-        bg.color = new Color(0.08f, 0.08f, 0.10f, 0.88f);
+        flashImage = flashOverlay.AddComponent<Image>();
+        flashImage.color = new Color(1f, 1f, 1f, 0f);
+        flashImage.raycastTarget = false;
 
-        GameObject textObj = new GameObject("ToastText");
-        textObj.transform.SetParent(createdToastUI.transform, false);
-
-        RectTransform textRect = textObj.AddComponent<RectTransform>();
-        textRect.anchorMin = Vector2.zero;
-        textRect.anchorMax = Vector2.one;
-        textRect.sizeDelta = Vector2.zero;
-
-        createdToastText = textObj.AddComponent<Text>();
-        createdToastText.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-        if (createdToastText.font == null) createdToastText.font = Font.CreateDynamicFontFromOSFont("Arial", 22);
-        createdToastText.fontSize = 22;
-        createdToastText.alignment = TextAnchor.MiddleCenter;
-        createdToastText.color = new Color(0.95f, 0.95f, 0.95f, 1.0f);
-        createdToastText.text = "";
-
-        createdToastUI.SetActive(false);
+        flashOverlay.SetActive(false);
     }
 
-    private void ShowToast(string message)
+    private IEnumerator ShutterFlashRoutine()
     {
-        StartCoroutine(ToastRoutine(message));
+        if (flashOverlay == null || flashImage == null) yield break;
+
+        flashOverlay.SetActive(true);
+        flashOverlay.transform.SetAsLastSibling();
+
+        // Quick flash in (0.06s)
+        float flashInDuration = 0.06f;
+        float elapsed = 0f;
+        while (elapsed < flashInDuration)
+        {
+            elapsed += Time.deltaTime;
+            float t = Mathf.Clamp01(elapsed / flashInDuration);
+            flashImage.color = new Color(1f, 1f, 1f, Mathf.Lerp(0f, 0.65f, t));
+            yield return null;
+        }
+
+        // Quick flash out (0.25s)
+        float flashOutDuration = 0.25f;
+        elapsed = 0f;
+        while (elapsed < flashOutDuration)
+        {
+            elapsed += Time.deltaTime;
+            float t = Mathf.Clamp01(elapsed / flashOutDuration);
+            flashImage.color = new Color(1f, 1f, 1f, Mathf.Lerp(0.65f, 0f, t));
+            yield return null;
+        }
+
+        flashImage.color = new Color(1f, 1f, 1f, 0f);
+        flashOverlay.SetActive(false);
     }
 
-    private IEnumerator ToastRoutine(string message)
+    // ================================================================
+    // Premium Notification UI
+    // ================================================================
+
+    private void CreatePremiumNotificationUI()
     {
-        if (createdToastUI != null && createdToastText != null)
+        Canvas targetCanvas = mainCanvas != null ? mainCanvas : UnityEngine.Object.FindAnyObjectByType<Canvas>();
+        if (targetCanvas == null) return;
+
+        // Root container
+        notificationRoot = new GameObject("CaptureNotificationUI");
+        notificationRoot.transform.SetParent(targetCanvas.transform, false);
+
+        notificationRect = notificationRoot.AddComponent<RectTransform>();
+        notificationRect.anchorMin = new Vector2(0.5f, 0.5f);
+        notificationRect.anchorMax = new Vector2(0.5f, 0.5f);
+        notificationRect.pivot = new Vector2(0.5f, 0.5f);
+        notificationRect.anchoredPosition = new Vector2(0f, 80f);
+        notificationRect.sizeDelta = new Vector2(420f, 90f);
+
+        notificationCanvasGroup = notificationRoot.AddComponent<CanvasGroup>();
+        notificationCanvasGroup.alpha = 0f;
+        notificationCanvasGroup.blocksRaycasts = false;
+        notificationCanvasGroup.interactable = false;
+
+        // Dark graphite rounded card background
+        // Matches PalettePanelGraphite: Color(0.063f, 0.071f, 0.094f, 0.96f)
+        Image cardBg = notificationRoot.AddComponent<Image>();
+        cardBg.color = new Color(0.055f, 0.063f, 0.086f, 0.96f);
+        cardBg.raycastTarget = false;
+
+        // Electric blue accent bar on the left edge
+        GameObject accentBar = new GameObject("AccentBar");
+        accentBar.transform.SetParent(notificationRoot.transform, false);
+
+        RectTransform accentRt = accentBar.AddComponent<RectTransform>();
+        accentRt.anchorMin = new Vector2(0f, 0.1f);
+        accentRt.anchorMax = new Vector2(0f, 0.9f);
+        accentRt.pivot = new Vector2(0f, 0.5f);
+        accentRt.anchoredPosition = new Vector2(16f, 0f);
+        accentRt.sizeDelta = new Vector2(4f, 0f);
+
+        Image accentImg = accentBar.AddComponent<Image>();
+        // Matches PaletteAccentBlue: Color(0.184f, 0.502f, 0.929f, 1.00f)
+        accentImg.color = new Color(0.184f, 0.502f, 0.929f, 1.0f);
+        accentImg.raycastTarget = false;
+
+        // Camera icon indicator (text-based ◉)
+        GameObject iconObj = new GameObject("CameraIcon");
+        iconObj.transform.SetParent(notificationRoot.transform, false);
+
+        RectTransform iconRt = iconObj.AddComponent<RectTransform>();
+        iconRt.anchorMin = new Vector2(0f, 0.5f);
+        iconRt.anchorMax = new Vector2(0f, 0.5f);
+        iconRt.pivot = new Vector2(0f, 0.5f);
+        iconRt.anchoredPosition = new Vector2(36f, 0f);
+        iconRt.sizeDelta = new Vector2(36f, 36f);
+
+        Text iconText = iconObj.AddComponent<Text>();
+        iconText.text = "◉";
+        iconText.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+        if (iconText.font == null) iconText.font = Font.CreateDynamicFontFromOSFont("Arial", 28);
+        iconText.fontSize = 28;
+        iconText.alignment = TextAnchor.MiddleCenter;
+        iconText.color = new Color(0.184f, 0.502f, 0.929f, 1.0f);
+        iconText.raycastTarget = false;
+
+        // "PHOTO CAPTURED" main text
+        GameObject textObj = new GameObject("NotificationText");
+        textObj.transform.SetParent(notificationRoot.transform, false);
+
+        RectTransform textRt = textObj.AddComponent<RectTransform>();
+        textRt.anchorMin = new Vector2(0f, 0.5f);
+        textRt.anchorMax = new Vector2(1f, 0.5f);
+        textRt.pivot = new Vector2(0f, 0.5f);
+        textRt.anchoredPosition = new Vector2(80f, 8f);
+        textRt.sizeDelta = new Vector2(-100f, 32f);
+
+        Text mainText = textObj.AddComponent<Text>();
+        mainText.text = "PHOTO CAPTURED";
+        mainText.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+        if (mainText.font == null) mainText.font = Font.CreateDynamicFontFromOSFont("Arial", 22);
+        mainText.fontSize = 22;
+        mainText.fontStyle = FontStyle.Bold;
+        mainText.alignment = TextAnchor.MiddleLeft;
+        // Matches PaletteTextPrimary: Color(0.949f, 0.961f, 0.980f, 1.00f)
+        mainText.color = new Color(0.949f, 0.961f, 0.980f, 1.0f);
+        mainText.raycastTarget = false;
+
+        // "Saved to Gallery" subtitle
+        GameObject subObj = new GameObject("SubtitleText");
+        subObj.transform.SetParent(notificationRoot.transform, false);
+
+        RectTransform subRt = subObj.AddComponent<RectTransform>();
+        subRt.anchorMin = new Vector2(0f, 0.5f);
+        subRt.anchorMax = new Vector2(1f, 0.5f);
+        subRt.pivot = new Vector2(0f, 0.5f);
+        subRt.anchoredPosition = new Vector2(80f, -14f);
+        subRt.sizeDelta = new Vector2(-100f, 24f);
+
+        Text subText = subObj.AddComponent<Text>();
+        subText.text = "Saved to Gallery";
+        subText.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+        if (subText.font == null) subText.font = Font.CreateDynamicFontFromOSFont("Arial", 14);
+        subText.fontSize = 14;
+        subText.alignment = TextAnchor.MiddleLeft;
+        // Matches PaletteTextSecondary: Color(0.580f, 0.639f, 0.722f, 1.00f)
+        subText.color = new Color(0.580f, 0.639f, 0.722f, 1.0f);
+        subText.raycastTarget = false;
+
+        notificationRoot.SetActive(false);
+    }
+
+    private IEnumerator PremiumNotificationRoutine(string message)
+    {
+        if (notificationRoot == null || notificationCanvasGroup == null) yield break;
+
+        // Update text content
+        Text mainText = notificationRoot.transform.Find("NotificationText")?.GetComponent<Text>();
+        Text subText = notificationRoot.transform.Find("SubtitleText")?.GetComponent<Text>();
+
+        if (mainText != null) mainText.text = message;
+
+        bool isSuccess = message.Contains("CAPTURED");
+        if (subText != null) subText.text = isSuccess ? "Saved to Gallery" : "Please try again";
+
+        // Prepare for animation
+        notificationRoot.SetActive(true);
+        notificationRoot.transform.SetAsLastSibling();
+        notificationCanvasGroup.alpha = 0f;
+        notificationRect.localScale = new Vector3(0.85f, 0.85f, 1f);
+
+        // ---- Fade In + Scale Up (0.3s, ease-out) ----
+        float fadeInDuration = 0.3f;
+        float elapsed = 0f;
+        while (elapsed < fadeInDuration)
         {
-            createdToastText.text = message;
-            createdToastUI.SetActive(true);
-            yield return new WaitForSeconds(2.2f);
-            createdToastUI.SetActive(false);
+            elapsed += Time.deltaTime;
+            float t = Mathf.Clamp01(elapsed / fadeInDuration);
+            // Ease-out cubic: 1 - (1-t)^3
+            float eased = 1f - Mathf.Pow(1f - t, 3f);
+
+            notificationCanvasGroup.alpha = Mathf.Lerp(0f, 1f, eased);
+            float scale = Mathf.Lerp(0.85f, 1f, eased);
+            notificationRect.localScale = new Vector3(scale, scale, 1f);
+            yield return null;
         }
-        else if (toastText != null)
+
+        notificationCanvasGroup.alpha = 1f;
+        notificationRect.localScale = Vector3.one;
+
+        // ---- Hold visible (2.0s) ----
+        yield return new WaitForSeconds(2.0f);
+
+        // ---- Fade Out + Scale Down (0.4s, ease-in) ----
+        float fadeOutDuration = 0.4f;
+        elapsed = 0f;
+        while (elapsed < fadeOutDuration)
         {
-            toastText.text = message;
-            if (toastContainer != null) toastContainer.SetActive(true);
-            yield return new WaitForSeconds(2.2f);
-            if (toastContainer != null) toastContainer.SetActive(false);
+            elapsed += Time.deltaTime;
+            float t = Mathf.Clamp01(elapsed / fadeOutDuration);
+            // Ease-in cubic: t^3
+            float eased = t * t * t;
+
+            notificationCanvasGroup.alpha = Mathf.Lerp(1f, 0f, eased);
+            float scale = Mathf.Lerp(1f, 0.92f, eased);
+            notificationRect.localScale = new Vector3(scale, scale, 1f);
+            yield return null;
         }
-        else
-        {
-            Debug.Log("ARCarCapture Toast: " + message);
-        }
+
+        notificationCanvasGroup.alpha = 0f;
+        notificationRoot.SetActive(false);
     }
 }
