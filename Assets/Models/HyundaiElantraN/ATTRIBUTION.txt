@@ -1,0 +1,11 @@
+2024 Hyundai Elantra N — Asset Attribution & Usage Notice
+==========================================================
+
+Source Archive : D:\2024-hyundai-elantra-n\source\FINAL_MODEL_2.zip
+Imported Model : Assets/Models/HyundaiElantraN/Source/FINAL_MODEL_2.fbx
+Asset Naming   : Hyundai_ElantraNRewardRecycled_2022 (Sketchfab / community download)
+
+Project Usage Scope:
+- Approved strictly for non-commercial college prototype development only.
+- Original downloaded files outside the Unity project (D:\2024-hyundai-elantra-n) remain unmodified.
+- Verify full commercial licensing with the original creator/publisher before any public or commercial release.

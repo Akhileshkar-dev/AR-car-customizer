@@ -1,0 +1,244 @@
+fileFormatVersion: 2
+guid: 34d238f2db911d2458222a09b3dc9cdc
+ModelImporter:
+  serializedVersion: 24501
+  internalIDToNameTable: []
+  externalObjects:
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: H:Hyundai_ElantraNRewardRecycled_2022BadgeA_Material1
+    second: {fileID: 2100000, guid: 3bf675edfd3cca746b6cd89be4f3b670, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: H:Hyundai_ElantraNRewardRecycled_2022Base_Material1
+    second: {fileID: 2100000, guid: 5c67150283511fc46b12164baae8222e, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: H:Hyundai_ElantraNRewardRecycled_2022Carbon1_Material1
+    second: {fileID: 2100000, guid: fd518a745435906409c2b41cfc0cb4e2, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: H:Hyundai_ElantraNRewardRecycled_2022Coloured_Material1
+    second: {fileID: 2100000, guid: dae62a1de206d304faae9f596dd41425, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: H:Hyundai_ElantraNRewardRecycled_2022EngineA_Material1
+    second: {fileID: 2100000, guid: 89028a95d8d3f2c4da576823a3c92fee, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: H:Hyundai_ElantraNRewardRecycled_2022Grille1A_Material1
+    second: {fileID: 2100000, guid: 982cc8d4e7fdbcb4b875ebcf2f1dfc3e, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: H:Hyundai_ElantraNRewardRecycled_2022Grille2A_Material1
+    second: {fileID: 2100000, guid: 9f73296398e58604794c705e42ce9a3d, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: H:Hyundai_ElantraNRewardRecycled_2022Grille3A_Material1
+    second: {fileID: 2100000, guid: 3d8bb370e1d405c4891f3194a5114ee8, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: H:Hyundai_ElantraNRewardRecycled_2022Grille4A_Material1
+    second: {fileID: 2100000, guid: 0708aee26b6b46e46be7fdb38a2e8913, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: H:Hyundai_ElantraNRewardRecycled_2022Grille5A_Material1
+    second: {fileID: 2100000, guid: 697227406074508488bfb0ea93e4f894, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: H:Hyundai_ElantraNRewardRecycled_2022Grille6A_Material1
+    second: {fileID: 2100000, guid: 157221a46d95f1e4a986370d5c43de6f, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: H:Hyundai_ElantraNRewardRecycled_2022Grille7A_Material1
+    second: {fileID: 2100000, guid: c6b2294dddc31e645bd9fdb08f474956, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: H:Hyundai_ElantraNRewardRecycled_2022Grille8A_Material1
+    second: {fileID: 2100000, guid: 1cb7de38bf25fe447aac007b7154b0b7, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: H:Hyundai_ElantraNRewardRecycled_2022Grille9A_Material1
+    second: {fileID: 2100000, guid: 73c28381cb3908e4d9db449dd8f9642f, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: H:Hyundai_ElantraNRewardRecycled_2022InteriorA_Emmessvei1
+    second: {fileID: 2100000, guid: 49694e07f32fd8d4dbcaa043eac4f45e, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: H:Hyundai_ElantraNRewardRecycled_2022InteriorA_Material1
+    second: {fileID: 2100000, guid: 9b4006ad1b8411741af81eac5b6b2fc0, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: H:Hyundai_ElantraNRewardRecycled_2022InteriorTillingA_Material1
+    second: {fileID: 2100000, guid: 381e0520f1312bf4090da106ba1f8f44, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: H:Hyundai_ElantraNRewardRecycled_2022LightA_Material1
+    second: {fileID: 2100000, guid: 9414b76c4dbda164c931ef6297044b42, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: H:Hyundai_ElantraNRewardRecycled_2022ManufacturerPlateA_Material1
+    second: {fileID: 2100000, guid: 1c35a2aa01b70164481ac3e64635638c, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: H:Hyundai_ElantraNRewardRecycled_2022Paint_Material1
+    second: {fileID: 2100000, guid: 9da1409cd229b5e4cbac62673174ce67, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: H:Hyundai_ElantraNRewardRecycled_2022TexturedA_Material1
+    second: {fileID: 2100000, guid: 5318ef23b5f94934e92d3f308241255b, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: H:Hyundai_ElantraNRewardRecycled_2022Window_Material1
+    second: {fileID: 2100000, guid: 21d0880a887425245a26cbe450974b4a, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: H:Hyundai_ElantraNRewardRecycled_2022_CallipersCalliperA_Zone_Mat1
+    second: {fileID: 2100000, guid: 8f02f1431992d3d4783f9fdb1a8dedfd, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: H:Hyundai_ElantraNRewardRecycled_2022_CallipersCalliperBadgeA_Mat1
+    second: {fileID: 2100000, guid: cbb0636df8622e1448a838ee71375495, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: H:Hyundai_ElantraNRewardRecycled_2022_Wheel2A_3D_3DWheel1A_Materi1
+    second: {fileID: 2100000, guid: 2e12a814e9490a747bd73804afe28807, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: red_glass
+    second: {fileID: 2100000, guid: 5b10ed9267ccd934182756086ad058cc, type: 2}
+  materials:
+    materialImportMode: 2
+    materialName: 0
+    materialSearch: 1
+    materialLocation: 1
+    searchTexturesGlobally: 0
+  animations:
+    legacyGenerateAnimations: 4
+    bakeSimulation: 0
+    resampleCurves: 1
+    optimizeGameObjects: 0
+    removeConstantScaleCurves: 0
+    motionNodeName: 
+    animationImportErrors: 
+    animationImportWarnings: 
+    animationRetargetingWarnings: 
+    animationDoRetargetingWarnings: 0
+    importAnimatedCustomProperties: 0
+    importConstraints: 0
+    animationCompression: 1
+    animationRotationError: 0.5
+    animationPositionError: 0.5
+    animationScaleError: 0.5
+    animationWrapMode: 0
+    extraExposedTransformPaths: []
+    extraUserProperties: []
+    clipAnimations: []
+    isReadable: 0
+  meshes:
+    lODScreenPercentages: []
+    globalScale: 1
+    meshCompression: 0
+    addColliders: 0
+    useSRGBMaterialColor: 1
+    sortHierarchyByName: 1
+    importPhysicalCameras: 1
+    importVisibility: 1
+    importBlendShapes: 0
+    importCameras: 0
+    importLights: 0
+    nodeNameCollisionStrategy: 1
+    fileIdsGeneration: 2
+    swapUVChannels: 0
+    generateSecondaryUV: 0
+    useFileUnits: 1
+    keepQuads: 0
+    weldVertices: 1
+    bakeAxisConversion: 0
+    preserveHierarchy: 0
+    skinWeightsMode: 0
+    maxBonesPerVertex: 4
+    minBoneWeight: 0.001
+    optimizeBones: 1
+    generateMeshLods: 0
+    meshLodGenerationFlags: 0
+    maximumMeshLod: -1
+    importUVs: -1
+    importVertexColors: 1
+    meshOptimizationFlags: -1
+    indexFormat: 0
+    secondaryUVAngleDistortion: 8
+    secondaryUVAreaDistortion: 15.000001
+    secondaryUVHardAngle: 88
+    secondaryUVMarginMethod: 1
+    secondaryUVMinLightmapResolution: 40
+    secondaryUVMinObjectScale: 1
+    secondaryUVPackMargin: 4
+    useFileScale: 1
+    strictVertexDataChecks: 0
+  tangentSpace:
+    normalSmoothAngle: 60
+    normalImportMode: 0
+    tangentImportMode: 3
+    normalCalculationMode: 4
+    legacyComputeAllNormalsFromSmoothingGroupsWhenMeshHasBlendShapes: 0
+    blendShapeNormalImportMode: 1
+    normalSmoothingSource: 0
+    calculateBlendshapeNormalsDeltaFromImportedNormals: 0
+  referencedClips: []
+  importAnimation: 0
+  humanDescription:
+    serializedVersion: 3
+    human: []
+    skeleton: []
+    armTwist: 0.5
+    foreArmTwist: 0.5
+    upperLegTwist: 0.5
+    legTwist: 0.5
+    armStretch: 0.05
+    legStretch: 0.05
+    feetSpacing: 0
+    globalScale: 1
+    rootMotionBoneName: 
+    hasTranslationDoF: 0
+    hasExtraRoot: 0
+    skeletonHasParents: 1
+  lastHumanDescriptionAvatarSource: {instanceID: 0}
+  autoGenerateAvatarMappingIfUnspecified: 1
+  animationType: 0
+  humanoidOversampling: 1
+  avatarSetup: 0
+  addHumanoidExtraRootOnlyWhenUsingAvatar: 1
+  importBlendShapeDeformPercent: 1
+  remapMaterialsIfMaterialImportModeIsNone: 0
+  additionalBone: 0
+  userData: 
+  assetBundleName: 
+  assetBundleVariant: 
