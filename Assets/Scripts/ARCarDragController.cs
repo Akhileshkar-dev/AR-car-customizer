@@ -49,7 +49,7 @@ public class ARCarDragController : MonoBehaviour
     private void Awake()
     {
         // Enforce single active instance
-        ARCarDragController[] existing = FindObjectsByType<ARCarDragController>(FindObjectsSortMode.None);
+        ARCarDragController[] existing = FindObjectsByType<ARCarDragController>();
         if (existing.Length > 1 && existing[0] != this)
         {
             Destroy(this);
@@ -80,13 +80,22 @@ public class ARCarDragController : MonoBehaviour
         if (pinchScale == null) pinchScale = GetComponent<ARCarPinchScale>();
         if (pinchScale == null) pinchScale = FindAnyObjectByType<ARCarPinchScale>();
         if (rotationButton == null) rotationButton = FindAnyObjectByType<ARCarRotationButton>();
-        if (interiorCameraController == null) interiorCameraController = CarInteriorCameraController.GetOrCreateActiveInstance();
+        EnsureInteriorCameraIfSupported();
         if (tapToPlace != null)
         {
             targetCar = tapToPlace.GetPlacedCar();
             rotationPivot = tapToPlace.GetRotationPivot();
             if (tapToPlace.GetGroundAnchorY() != 0f) currentGroundY = tapToPlace.GetGroundAnchorY();
         }
+    }
+
+    private void EnsureInteriorCameraIfSupported()
+    {
+        if (interiorCameraController != null) return;
+
+        CarData car = SelectedCarSession.SelectedCar;
+        if (car == null || car.SupportsInterior)
+            interiorCameraController = CarInteriorCameraController.GetOrCreateActiveInstance();
     }
 
     private void Update()
@@ -115,10 +124,7 @@ public class ARCarDragController : MonoBehaviour
         }
 
         // Camera Interior mode takes absolute priority over dragging
-        if (interiorCameraController == null)
-        {
-            interiorCameraController = CarInteriorCameraController.GetOrCreateActiveInstance();
-        }
+        EnsureInteriorCameraIfSupported();
         if (interiorCameraController != null && interiorCameraController.IsInInteriorView)
         {
             CancelDrag();

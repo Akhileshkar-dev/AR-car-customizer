@@ -89,7 +89,7 @@ public class CarInteriorColorChanger : MonoBehaviour
             if (currentCar != null && currentCar != trackedCar)
             {
                 trackedCar = currentCar;
-                ReapplyAllCategoryColors();
+                if (!currentCar.TryGetComponent<ElantraInterior>(out _)) ReapplyAllCategoryColors();
             }
         }
     }
@@ -223,6 +223,8 @@ public class CarInteriorColorChanger : MonoBehaviour
             if (placedCar != null) return placedCar;
         }
 
+        // Never bind the selected Elantra to the scene Audi before placement.
+        if (ElantraInterior.IsSelected) return null;
         GameObject sceneCar = GameObject.Find("AR_R8_Customizer");
         if (sceneCar != null) return sceneCar;
 
@@ -243,6 +245,12 @@ public class CarInteriorColorChanger : MonoBehaviour
         if (car == null) return new List<Renderer>();
 
         List<Renderer> list = new List<Renderer>();
+        if (car.TryGetComponent<ElantraInterior>(out var cabin))
+        {
+            foreach (InteriorMaterialCategory category in Enum.GetValues(typeof(InteriorMaterialCategory)))
+                list.AddRange(cabin.Targets(category));
+            return list;
+        }
         Renderer[] allRenderers = car.GetComponentsInChildren<Renderer>(true);
         foreach (Renderer r in allRenderers)
         {
@@ -267,6 +275,11 @@ public class CarInteriorColorChanger : MonoBehaviour
     /// </summary>
     public List<Renderer> GetRenderersForCategory(InteriorMaterialCategory category)
     {
+        var placed = GetTargetCar();
+        if (placed && placed.TryGetComponent<ElantraInterior>(out var cabin))
+            return cabin.Targets(category);
+        if (!placed && ElantraInterior.IsSelected) return new List<Renderer>();
+
         List<Renderer> targets = new List<Renderer>();
 
         // 1. Query CarInteriorMaterialController
@@ -371,7 +384,7 @@ public class CarInteriorColorChanger : MonoBehaviour
         if (hasCachedDefaults) return;
 
         GameObject car = GetTargetCar();
-        if (car == null) return;
+        if (car == null || car.TryGetComponent<ElantraInterior>(out _)) return;
 
         Renderer[] allRenderers = car.GetComponentsInChildren<Renderer>(true);
         foreach (Renderer r in allRenderers)
@@ -432,6 +445,9 @@ public class CarInteriorColorChanger : MonoBehaviour
     /// </summary>
     public bool TryGetAppliedColor(InteriorMaterialCategory category, out Color col)
     {
+        var car = GetTargetCar();
+        if (car && car.TryGetComponent<ElantraInterior>(out var cabin))
+            return cabin.TryColour(category, out col);
         return appliedCategoryColors.TryGetValue(category, out col);
     }
 
@@ -441,6 +457,13 @@ public class CarInteriorColorChanger : MonoBehaviour
     /// </summary>
     public void ApplyColorToCategory(InteriorMaterialCategory category, Color newColor)
     {
+        var placed = GetTargetCar();
+        if (placed && placed.TryGetComponent<ElantraInterior>(out var cabin))
+        {
+            cabin.Apply(category, tint: newColor);
+            CarInteriorMaterialStyleController.GetOrCreateActiveInstance()?.UpdateStyleButtonsUI();
+            return;
+        }
         EnsureDefaultColorsCached();
 
         List<Renderer> targetRenderers = GetRenderersForCategory(category);
@@ -557,6 +580,11 @@ public class CarInteriorColorChanger : MonoBehaviour
         appliedCategoryColors.Clear();
 
         GameObject car = GetTargetCar();
+        if (car && car.TryGetComponent<ElantraInterior>(out var cabin))
+        {
+            cabin.RestoreFactory();
+            return;
+        }
         if (car == null) return;
 
         Renderer[] allRenderers = car.GetComponentsInChildren<Renderer>(true);

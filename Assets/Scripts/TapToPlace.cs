@@ -554,7 +554,8 @@ public class TapToPlace : MonoBehaviour
         // 7. CONNECT WHEEL UI
         // =====================================================
 
-        if (wheelStyleUI != null)
+        CarData car = SelectedCarSession.SelectedCar;
+        if ((car == null || car.SupportsWheels) && wheelStyleUI != null)
         {
             wheelStyleUI.ConnectToCurrentWheelAnimator();
         }
@@ -955,31 +956,35 @@ public class TapToPlace : MonoBehaviour
         Debug.Log("[Reset] Restored factory exterior pink");
 
         // 4. Restore Wheels: Default Rim Style 1 (hide all replacements, activate 4 default wheels)
-        WheelStyleAnimator wheelAnimator = placedCar.GetComponentInChildren<WheelStyleAnimator>(true);
-        if (wheelAnimator == null)
-            wheelAnimator = UnityEngine.Object.FindAnyObjectByType<WheelStyleAnimator>();
-        if (wheelAnimator != null)
+        CarData car = SelectedCarSession.SelectedCar;
+        if (car == null || car.SupportsWheels)
         {
-            wheelAnimator.RestoreDefaultWheelsImmediate();
-        }
+            WheelStyleAnimator wheelAnimator = placedCar.GetComponentInChildren<WheelStyleAnimator>(true);
+            if (wheelAnimator == null)
+                wheelAnimator = UnityEngine.Object.FindAnyObjectByType<WheelStyleAnimator>();
+            if (wheelAnimator != null)
+            {
+                wheelAnimator.RestoreDefaultWheelsImmediate();
+            }
 
-        WheelCustomizer wheelCustomizer = placedCar.GetComponentInChildren<WheelCustomizer>(true);
-        if (wheelCustomizer == null)
-            wheelCustomizer = UnityEngine.Object.FindAnyObjectByType<WheelCustomizer>();
-        if (wheelCustomizer != null)
-        {
-            wheelCustomizer.ShowStyle1Instant();
-        }
+            WheelCustomizer wheelCustomizer = placedCar.GetComponentInChildren<WheelCustomizer>(true);
+            if (wheelCustomizer == null)
+                wheelCustomizer = UnityEngine.Object.FindAnyObjectByType<WheelCustomizer>();
+            if (wheelCustomizer != null)
+            {
+                wheelCustomizer.ShowStyle1Instant();
+            }
 
-        if (wheelStyleUI == null)
-        {
-            wheelStyleUI = UnityEngine.Object.FindAnyObjectByType<WheelStyleUI>();
+            if (wheelStyleUI == null)
+            {
+                wheelStyleUI = UnityEngine.Object.FindAnyObjectByType<WheelStyleUI>();
+            }
+            if (wheelStyleUI != null && wheelAnimator == null && wheelCustomizer == null)
+            {
+                wheelStyleUI.SelectStyle(1);
+            }
+            Debug.Log("[Reset] Restored default Rim Style 1");
         }
-        if (wheelStyleUI != null && wheelAnimator == null && wheelCustomizer == null)
-        {
-            wheelStyleUI.SelectStyle(1);
-        }
-        Debug.Log("[Reset] Restored default Rim Style 1");
 
         // 5. Restore Exterior Texture to Original/Default
         CarTextureChanger textureChanger = UnityEngine.Object.FindAnyObjectByType<CarTextureChanger>();
@@ -994,29 +999,32 @@ public class TapToPlace : MonoBehaviour
         Debug.Log("[Reset] Restored default exterior texture");
 
         // 6. Restore Interior Materials & Colors to Factory Baseline
-        CarInteriorMaterialStyleController styleCtrl = CarInteriorMaterialStyleController.GetOrCreateActiveInstance();
-        if (styleCtrl != null)
+        if (car == null || car.SupportsInterior)
         {
-            styleCtrl.RestoreAllToDefault();
-            styleCtrl.ClearAllStyles();
-        }
+            CarInteriorMaterialStyleController styleCtrl = CarInteriorMaterialStyleController.GetOrCreateActiveInstance();
+            if (styleCtrl != null)
+            {
+                styleCtrl.RestoreAllToDefault();
+                styleCtrl.ClearAllStyles();
+            }
 
-        CarInteriorColorChanger intColorChanger = placedCar.GetComponentInChildren<CarInteriorColorChanger>(true);
-        if (intColorChanger == null)
-        {
-            intColorChanger = UnityEngine.Object.FindAnyObjectByType<CarInteriorColorChanger>();
-        }
-        if (intColorChanger != null)
-        {
-            intColorChanger.ResetToDefault();
-        }
+            CarInteriorColorChanger intColorChanger = placedCar.GetComponentInChildren<CarInteriorColorChanger>(true);
+            if (intColorChanger == null)
+            {
+                intColorChanger = UnityEngine.Object.FindAnyObjectByType<CarInteriorColorChanger>();
+            }
+            if (intColorChanger != null)
+            {
+                intColorChanger.ResetToDefault();
+            }
 
-        CarInteriorMaterialController intMatCtrl = CarInteriorMaterialController.GetOrCreateActiveInstance();
-        if (intMatCtrl != null)
-        {
-            intMatCtrl.SelectCategory(InteriorMaterialCategory.Seats);
+            CarInteriorMaterialController intMatCtrl = CarInteriorMaterialController.GetOrCreateActiveInstance();
+            if (intMatCtrl != null)
+            {
+                intMatCtrl.SelectCategory(InteriorMaterialCategory.Seats);
+            }
+            Debug.Log("[Reset] Restored factory interior");
         }
-        Debug.Log("[Reset] Restored factory interior");
 
         // 7. Restore Initial Position & Rotation (from first placement snapshot)
         if (hasCapturedInitialSnapshot)
@@ -1055,37 +1063,46 @@ public class TapToPlace : MonoBehaviour
         Debug.Log("[Reset] Restored initial scale");
 
         // 10. Restore Body Customizations (Spoiler & Bumpers)
-        CarSpoilerCustomizer spoilerCustomizer = placedCar.GetComponentInChildren<CarSpoilerCustomizer>(true);
-        if (spoilerCustomizer == null)
-            spoilerCustomizer = UnityEngine.Object.FindAnyObjectByType<CarSpoilerCustomizer>();
-        if (spoilerCustomizer != null)
+        if (car == null || car.SupportsSpoiler)
         {
-            spoilerCustomizer.ResetSpoilerToDefault();
+            CarSpoilerCustomizer spoilerCustomizer = placedCar.GetComponentInChildren<CarSpoilerCustomizer>(true);
+            if (spoilerCustomizer == null)
+                spoilerCustomizer = UnityEngine.Object.FindAnyObjectByType<CarSpoilerCustomizer>();
+            if (spoilerCustomizer != null)
+            {
+                spoilerCustomizer.ResetSpoilerToDefault();
+            }
         }
 
-        CarFrontBumperCustomizer frontBumperCustomizer = placedCar.GetComponentInChildren<CarFrontBumperCustomizer>(true);
-        if (frontBumperCustomizer == null)
-            frontBumperCustomizer = UnityEngine.Object.FindAnyObjectByType<CarFrontBumperCustomizer>();
-        if (frontBumperCustomizer != null)
+        if (car == null || car.SupportsBumpers)
         {
-            frontBumperCustomizer.ResetBumperToDefault();
-        }
+            CarFrontBumperCustomizer frontBumperCustomizer = placedCar.GetComponentInChildren<CarFrontBumperCustomizer>(true);
+            if (frontBumperCustomizer == null)
+                frontBumperCustomizer = UnityEngine.Object.FindAnyObjectByType<CarFrontBumperCustomizer>();
+            if (frontBumperCustomizer != null)
+            {
+                frontBumperCustomizer.ResetBumperToDefault();
+            }
 
-        CarRearBumperCustomizer rearBumperCustomizer = placedCar.GetComponentInChildren<CarRearBumperCustomizer>(true);
-        if (rearBumperCustomizer == null)
-            rearBumperCustomizer = UnityEngine.Object.FindAnyObjectByType<CarRearBumperCustomizer>();
-        if (rearBumperCustomizer != null)
-        {
-            rearBumperCustomizer.ResetBumperToDefault();
+            CarRearBumperCustomizer rearBumperCustomizer = placedCar.GetComponentInChildren<CarRearBumperCustomizer>(true);
+            if (rearBumperCustomizer == null)
+                rearBumperCustomizer = UnityEngine.Object.FindAnyObjectByType<CarRearBumperCustomizer>();
+            if (rearBumperCustomizer != null)
+            {
+                rearBumperCustomizer.ResetBumperToDefault();
+            }
         }
 
         // 11. Restore Camera: Exit Interior View immediately if active
-        CarInteriorCameraController interiorCam = CarInteriorCameraController.GetOrCreateActiveInstance();
-        if (interiorCam != null)
+        if (car == null || car.SupportsInterior)
         {
-            interiorCam.ExitInteriorViewImmediate();
+            CarInteriorCameraController interiorCam = CarInteriorCameraController.GetOrCreateActiveInstance();
+            if (interiorCam != null)
+            {
+                interiorCam.ExitInteriorViewImmediate();
+            }
+            Debug.Log("[Reset] Exited interior camera");
         }
-        Debug.Log("[Reset] Exited interior camera");
 
         // 12. Re-arm ARCarDragController after complete reset
         if (dragCtrl == null)

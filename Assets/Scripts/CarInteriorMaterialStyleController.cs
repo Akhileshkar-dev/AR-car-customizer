@@ -161,6 +161,7 @@ public class CarInteriorMaterialStyleController : MonoBehaviour
             if (currentCar != null && currentCar != trackedCar)
             {
                 trackedCar = currentCar;
+                if (currentCar.TryGetComponent<ElantraInterior>(out _)) return;
                 CaptureDefaultInteriorStates(currentCar);
                 if (categoryStyles.Count > 0)
                 {
@@ -331,6 +332,8 @@ public class CarInteriorMaterialStyleController : MonoBehaviour
             if (placedCar != null) return placedCar;
         }
 
+        // Never bind the selected Elantra to the scene Audi before placement.
+        if (ElantraInterior.IsSelected) return null;
         GameObject sceneCar = GameObject.Find("AR_R8_Customizer");
         if (sceneCar != null) return sceneCar;
 
@@ -342,6 +345,11 @@ public class CarInteriorMaterialStyleController : MonoBehaviour
 
     public List<Renderer> GetRenderersForCategory(InteriorMaterialCategory category)
     {
+        var placed = GetTargetCar();
+        if (placed && placed.TryGetComponent<ElantraInterior>(out var cabin))
+            return cabin.Targets(category);
+        if (!placed && ElantraInterior.IsSelected) return new List<Renderer>();
+
         if (category == InteriorMaterialCategory.None) return new List<Renderer>();
 
         if (materialController == null)
@@ -450,6 +458,9 @@ public class CarInteriorMaterialStyleController : MonoBehaviour
 
     public InteriorStyle GetActiveStyleForCategory(InteriorMaterialCategory category)
     {
+        var car = GetTargetCar();
+        if (car && car.TryGetComponent<ElantraInterior>(out var cabin))
+            return cabin.Style(category);
         if (categoryStyles.TryGetValue(category, out InteriorStyle style))
         {
             return style;
@@ -497,6 +508,14 @@ public class CarInteriorMaterialStyleController : MonoBehaviour
     public void ApplyStyleToCategory(InteriorMaterialCategory category, InteriorStyle style)
     {
         if (category == InteriorMaterialCategory.None || style == InteriorStyle.None) return;
+
+        var placed = GetTargetCar();
+        if (placed && placed.TryGetComponent<ElantraInterior>(out var cabin))
+        {
+            cabin.Apply(category, style);
+            UpdateStyleButtonsUI();
+            return;
+        }
 
         Debug.Log($"[Style Chain] Style button clicked: [{style}] | Selected Category: [{category}]");
 
@@ -833,7 +852,7 @@ public class CarInteriorMaterialStyleController : MonoBehaviour
     {
         if (hasCapturedFactoryDefaults && factoryInteriorStates.Count > 0) return;
         if (car == null) car = GetTargetCar();
-        if (car == null) return;
+        if (car == null || car.TryGetComponent<ElantraInterior>(out _)) return;
 
         Renderer[] allRenderers = car.GetComponentsInChildren<Renderer>(true);
         foreach (Renderer r in allRenderers)
@@ -941,6 +960,12 @@ public class CarInteriorMaterialStyleController : MonoBehaviour
         GameObject car = GetTargetCar();
         if (car == null) return;
 
+        if (car.TryGetComponent<ElantraInterior>(out var cabin))
+        {
+            cabin.RestoreFactory();
+            ClearAllStyles();
+            return;
+        }
         CaptureDefaultInteriorStates(car);
 
         Renderer[] allRenderers = car.GetComponentsInChildren<Renderer>(true);

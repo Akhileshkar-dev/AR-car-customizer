@@ -1866,7 +1866,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::CarSelectionManager
   carDatabase:
   - {fileID: 11400000, guid: 9b7632d7c515cb142ad97949d61d7cf9, type: 2}
-  - {fileID: 0}
+  - {fileID: 11400000, guid: 9f7cea5d03104969b93e55f97c05e948, type: 2}
   - {fileID: 0}
   - {fileID: 0}
   - {fileID: 0}

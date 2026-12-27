@@ -51,6 +51,7 @@ public class CarInteriorCameraController : MonoBehaviour
     private bool isTransitioning = false;
     private Coroutine transitionCoroutine;
 
+    private bool hasCabinSnapshot;
     private Vector3 savedExteriorPos;
     private Quaternion savedExteriorRot;
     private float savedNearClip = 0.3f;
@@ -443,6 +444,8 @@ public class CarInteriorCameraController : MonoBehaviour
             if (placedCar != null) return placedCar;
         }
 
+        // Never bind the selected Elantra to the scene Audi before placement.
+        if (ElantraInterior.IsSelected) return null;
         GameObject sceneCar = GameObject.Find("AR_R8_Customizer");
         if (sceneCar != null) return sceneCar;
 
@@ -458,6 +461,16 @@ public class CarInteriorCameraController : MonoBehaviour
         cameraWorldRot = Quaternion.identity;
 
         if (car == null) return false;
+
+        if (car.TryGetComponent<ElantraInterior>(out var cabin))
+        {
+            if (!cabin.driverEyePoint || !cabin.dashboardLookTarget) return false;
+            cameraWorldPos = cabin.driverEyePoint.position;
+            Vector3 direction = cabin.dashboardLookTarget.position - cameraWorldPos;
+            if (direction.sqrMagnitude < 1e-10f) return false;
+            cameraWorldRot = Quaternion.LookRotation(direction, car.transform.up);
+            return true;
+        }
 
         Transform carTr = car.transform;
 
@@ -610,8 +623,10 @@ public class CarInteriorCameraController : MonoBehaviour
         }
 
         // Cache exterior state on entry
-        if (!IsInInteriorView)
+        // Reopening during an Elantra exit must retain the original AR pose.
+        if (!IsInInteriorView && !hasCabinSnapshot)
         {
+            hasCabinSnapshot = car.TryGetComponent<ElantraInterior>(out _);
             savedExteriorPos = targetCamera.transform.position;
             savedExteriorRot = targetCamera.transform.rotation;
             savedNearClip = targetCamera.nearClipPlane;
@@ -689,6 +704,7 @@ public class CarInteriorCameraController : MonoBehaviour
             savedExteriorRot,
             () =>
             {
+                hasCabinSnapshot = false;
                 // Restore near clip plane
                 targetCamera.nearClipPlane = savedNearClip;
 
@@ -727,6 +743,8 @@ public class CarInteriorCameraController : MonoBehaviour
             }
         }
 
+        if (!hasCabinSnapshot && ElantraInterior.IsSelected) return;
+
         if (transitionCoroutine != null)
         {
             StopCoroutine(transitionCoroutine);
@@ -743,7 +761,7 @@ public class CarInteriorCameraController : MonoBehaviour
         if (targetCamera == null) targetCamera = LocateMainCamera();
         if (targetCamera != null)
         {
-            if (savedExteriorPos != Vector3.zero)
+            if (hasCabinSnapshot || savedExteriorPos != Vector3.zero)
             {
                 targetCamera.transform.position = savedExteriorPos;
                 targetCamera.transform.rotation = savedExteriorRot;
@@ -757,8 +775,9 @@ public class CarInteriorCameraController : MonoBehaviour
         }
         if (poseDriver != null)
         {
-            poseDriver.enabled = true;
+            poseDriver.enabled = !hasCabinSnapshot || savedPoseDriverEnabled;
         }
+        hasCabinSnapshot = false;
 
         PauseCarInteraction(false);
 

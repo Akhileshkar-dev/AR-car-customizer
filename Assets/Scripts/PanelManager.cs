@@ -33,6 +33,7 @@ public class PanelManager : MonoBehaviour
         BindAllButtonListeners();
         AutoLocatePanels();
         SetupBottomButtonFeedback();
+        ApplyCarCapabilities();
     }
 
     void OnEnable()
@@ -40,67 +41,86 @@ public class PanelManager : MonoBehaviour
         BindAllButtonListeners();
         AutoLocatePanels();
         SetupBottomButtonFeedback();
+        ApplyCarCapabilities();
+    }
+
+    private void ApplyCarCapabilities()
+    {
+        CarData car = SelectedCarSession.SelectedCar;
+        bool allowColor = car == null || car.SupportsBodyColor;
+        bool allowTextures = car == null || car.SupportsTextures;
+        bool allowWheels = car == null || car.SupportsWheels;
+        bool allowInterior = car == null || car.SupportsInterior;
+        bool allowSpoiler = car == null || car.SupportsSpoiler;
+        bool allowBumpers = car == null || car.SupportsBumpers;
+
+        SetButtonActive("ColorButton", allowColor);
+        SetButtonActive("TextureButton", allowTextures);
+        SetButtonActive("RimButton", allowWheels);
+        SetButtonActive("WheelButton", allowWheels);
+        SetButtonActive("InteriorButton", allowInterior);
+        SetButtonActive("SpoilerButton", allowSpoiler);
+        SetButtonActive("FrontBumperButton", allowBumpers);
+        SetButtonActive("RearDiffuserButton", allowBumpers);
+
+        if (!allowColor && colorPanel != null) colorPanel.SetActive(false);
+        if (!allowTextures && texturePanel != null) texturePanel.SetActive(false);
+        if (!allowWheels && rimPanel != null) rimPanel.SetActive(false);
+        if (!allowInterior && interiorPanel != null) interiorPanel.SetActive(false);
+        if (!allowSpoiler && spoilerPanel != null) spoilerPanel.SetActive(false);
+        if (!allowBumpers)
+        {
+            if (frontBumperPanel != null) frontBumperPanel.SetActive(false);
+            if (rearBumperPanel != null) rearBumperPanel.SetActive(false);
+        }
+    }
+
+    private void SetButtonActive(string buttonName, bool isActive)
+    {
+        Button btn = FindButtonInScene(buttonName);
+        if (btn != null && btn.gameObject != null)
+        {
+            btn.gameObject.SetActive(isActive);
+        }
     }
 
     private void BindAllButtonListeners()
     {
-        // 1. COLORS
-        Button colorBtn = FindButtonInScene("ColorButton");
-        if (colorBtn != null)
-        {
-            colorBtn.onClick.RemoveListener(OpenColorPanel);
-            colorBtn.onClick.AddListener(OpenColorPanel);
-        }
+        BindPanelButton(FindButtonInScene("ColorButton"), OpenColorPanel);
+        BindPanelButton(FindButtonInScene("RimButton") ?? FindButtonInScene("WheelButton"), OpenRimPanel);
+        BindPanelButton(FindButtonInScene("TextureButton"), OpenTexturePanel);
+        BindPanelButton(FindButtonInScene("InteriorButton"), OpenInteriorPanel);
 
-        // 2. WHEELS
-        Button rimBtn = FindButtonInScene("RimButton");
-        if (rimBtn == null) rimBtn = FindButtonInScene("WheelButton");
-        if (rimBtn != null)
-        {
-            rimBtn.onClick.RemoveListener(OpenRimPanel);
-            rimBtn.onClick.AddListener(OpenRimPanel);
-        }
-
-        // 3. INFO
-        Button infoBtn = FindButtonInScene("InfoButton");
-        if (infoBtn == null) infoBtn = FindButtonInScene("BodyButton");
+        Button infoBtn = FindButtonInScene("InfoButton") ?? FindButtonInScene("BodyButton");
+        BindPanelButton(infoBtn, OpenInfoPanel);
         if (infoBtn != null)
         {
-            infoBtn.onClick.RemoveListener(OpenInfoPanel);
-
-            CarInfoPanelController infoCtrl = UnityEngine.Object.FindAnyObjectByType<CarInfoPanelController>();
-            if (infoCtrl != null)
-            {
-                infoBtn.onClick.RemoveListener(infoCtrl.OpenInfoPanel);
-                infoBtn.onClick.RemoveListener(infoCtrl.ToggleInfoPanel);
-            }
-
-            infoBtn.onClick.AddListener(OpenInfoPanel);
-
             Text txt = infoBtn.GetComponentInChildren<Text>();
-            if (txt != null && (txt.text.Equals("Body", StringComparison.OrdinalIgnoreCase) || txt.text.Equals("BODY", StringComparison.OrdinalIgnoreCase)))
-            {
+            if (txt != null && string.Equals(txt.text, "Body", StringComparison.OrdinalIgnoreCase))
                 txt.text = "INFO";
-            }
         }
 
-        // 4. TEXTURE
-        Button textureBtn = FindButtonInScene("TextureButton");
-        if (textureBtn != null)
+        CarData car = SelectedCarSession.SelectedCar;
+        if (car == null || car.SupportsInterior)
+            BindInteriorPanelColorButtons();
+    }
+
+    private void BindPanelButton(Button button, UnityEngine.Events.UnityAction callback)
+    {
+        if (button == null) return;
+
+        // Remove only our runtime fallback. Inspector listeners survive RemoveListener.
+        var click = button.onClick;
+        click.RemoveListener(callback);
+        for (int i = 0; i < click.GetPersistentEventCount(); i++)
         {
-            textureBtn.onClick.RemoveListener(OpenTexturePanel);
-            textureBtn.onClick.AddListener(OpenTexturePanel);
+            if (click.GetPersistentTarget(i) == this &&
+                click.GetPersistentMethodName(i) == callback.Method.Name &&
+                click.GetPersistentListenerState(i) != UnityEngine.Events.UnityEventCallState.Off)
+                return;
         }
 
-        // 5. INTERIOR
-        Button interiorBtn = FindButtonInScene("InteriorButton");
-        if (interiorBtn != null)
-        {
-            interiorBtn.onClick.RemoveListener(OpenInteriorPanel);
-            interiorBtn.onClick.AddListener(OpenInteriorPanel);
-        }
-
-        BindInteriorPanelColorButtons();
+        click.AddListener(callback);
     }
 
     private void SetupBottomButtonFeedback()
@@ -273,6 +293,9 @@ public class PanelManager : MonoBehaviour
 
     public void OpenRimPanel()
     {
+        CarData car = SelectedCarSession.SelectedCar;
+        if (car != null && !car.SupportsWheels) return;
+
         if (rimPanel == null) rimPanel = GameObject.Find("RimPanel");
         if (rimPanel == null) return;
 
@@ -326,6 +349,11 @@ public class PanelManager : MonoBehaviour
 
     public void OpenInfoPanel()
     {
+        // MainScene's legacy Info controller host is not the actual UI panel.
+        if (carInfoPanel != null && carInfoPanel.GetComponent<CarInfoPanelController>() != null &&
+            !(carInfoPanel.transform is RectTransform))
+            carInfoPanel = null;
+
         if (carInfoPanel == null)
         {
             carInfoPanel = GameObject.Find("CarInfoPanel");
@@ -387,6 +415,9 @@ public class PanelManager : MonoBehaviour
 
     public void OpenSpoilerPanel()
     {
+        CarData car = SelectedCarSession.SelectedCar;
+        if (car != null && !car.SupportsSpoiler) return;
+
         if (spoilerPanel == null)
         {
             spoilerPanel = GameObject.Find("SpoilerPanel");
@@ -409,6 +440,9 @@ public class PanelManager : MonoBehaviour
 
     public void OpenFrontBumperPanel()
     {
+        CarData car = SelectedCarSession.SelectedCar;
+        if (car != null && !car.SupportsBumpers) return;
+
         if (frontBumperPanel == null)
         {
             frontBumperPanel = GameObject.Find("FrontBumperPanel");
@@ -483,6 +517,9 @@ public class PanelManager : MonoBehaviour
 
     public void OpenInteriorPanel()
     {
+        CarData car = SelectedCarSession.SelectedCar;
+        if (car != null && !car.SupportsInterior) return;
+
         if (interiorPanel == null) interiorPanel = FindGameObjectInScene("InteriorPanel");
         if (interiorPanel == null) return;
 

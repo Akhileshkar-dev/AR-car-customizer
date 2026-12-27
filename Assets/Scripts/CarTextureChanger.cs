@@ -115,10 +115,149 @@ public class CarTextureChanger : MonoBehaviour
     private Dictionary<Material, OriginalState> originalStates = new Dictionary<Material, OriginalState>();
     private bool isInitialized = false;
 
+    private static bool IsElantra => SelectedCarSession.HasSelectedCar &&
+        SelectedCarSession.SelectedCar.CarPrefab.name == "AR_ElantraN_Customizer";
+
+    private static readonly Color MatteBlack = new Color(0.015f, 0.015f, 0.015f);
+    private Dictionary<MaterialProfile, MaterialProfile> elantraProfiles;
+    private readonly List<Material> paintSlots = new List<Material>(1);
+    private CarColorChanger elantraOwner;
+    private Material elantraPaint;
+    private Color? tintBeforeMatte;
+
+    private static MaterialProfile ElantraProfile(string name, float repeat, float metal, float smooth,
+        string map = null, string normal = null, float strength = 0f)
+    {
+        return new MaterialProfile
+        {
+            profileName = name, tiling = Vector2.one * repeat,
+            metallic = metal, smoothness = smooth, bumpScale = strength,
+            texture = map == null ? null : Resources.Load<Texture2D>("CarTextures/" + map),
+            normalMap = normal == null ? null : Resources.Load<Texture2D>("CarTextures/" + normal)
+        };
+    }
+
+    private void LoadElantraProfiles()
+    {
+        // Use the existing UI profiles as keys only. Keep Audi's serialized tuning and maps intact.
+        elantraProfiles = new Dictionary<MaterialProfile, MaterialProfile>
+        {
+            [carbonProfile] = ElantraProfile("Carbon", 3f, 0.10f, 0.74f,
+                "Fabric004_2K-PNG_Color", "Fabric004_2K_Normal", 0.22f),
+            [titaniumProfile] = ElantraProfile("Titanium", 1.5f, 0.82f, 0.68f, "Metal059A_2K-PNG_Color"),
+            [forgedCarbonProfile] = ElantraProfile("Forged Carbon", 2f, 0.12f, 0.72f,
+                "forged_carbon_2k_color", "forged_carbon_2k_normal", 0.18f),
+            [matteBlackProfile] = ElantraProfile("Matte Black", 1f, 0f, 0.28f),
+            [aluminiumProfile] = ElantraProfile("Brushed Aluminium", 2f, 0.85f, 0.60f,
+                "Metal051A_2K-PNG_Color", "Metal051A_2K_Normal", 0.20f)
+        };
+    }
+
+    private bool BindElantraPaint()
+    {
+        if (tapToPlace == null) tapToPlace = UnityEngine.Object.FindAnyObjectByType<TapToPlace>();
+        GameObject placed = tapToPlace != null ? tapToPlace.GetPlacedCar() : null;
+        CarColorChanger owner = placed != null ? placed.GetComponent<CarColorChanger>() : null;
+        if (owner != elantraOwner || owner == null)
+        {
+            elantraOwner = owner;
+            elantraPaint = null;
+            tintBeforeMatte = null;
+        }
+
+        if (placed == null)
+        {
+            Debug.LogWarning("CarTextureChanger: Place the Elantra before selecting a finish.");
+            return false;
+        }
+
+        Renderer body = owner != null && owner.bodyParts?.Length == 1 ? owner.bodyParts[0] : null;
+        GameObject prefab = SelectedCarSession.SelectedCar.CarPrefab;
+        Renderer[] sourceParts = prefab.GetComponent<CarColorChanger>()?.bodyParts;
+        Renderer source = sourceParts?.Length == 1 ? sourceParts[0] : null;
+        if (tapToPlace.pointPrefab != prefab || body == null || source == null ||
+            !body.transform.IsChildOf(placed.transform) || body.name != source.name ||
+            !body.name.Contains("Paint_Paint_Geo_lodA"))
+        {
+            Debug.LogError("CarTextureChanger: Missing or unexpected Elantra paint renderer.");
+            return false;
+        }
+
+        // Task 05.1 owns this instance. Never instantiate or replace a material here.
+        body.GetSharedMaterials(paintSlots);
+        Material paint = paintSlots.Count == 1 ? paintSlots[0] : null;
+        Material factory = source.sharedMaterial;
+        if (paint == null || factory == null || paint == factory || paint.shader != factory.shader ||
+            !paint.name.StartsWith("ElantraN_body_color", System.StringComparison.Ordinal) ||
+            !paint.HasProperty("_BumpMap") || !paint.HasProperty("_BumpScale") ||
+            !paint.HasProperty("_BaseColor") || !paint.HasProperty("_BaseMap") ||
+            !paint.HasProperty("_Metallic") || !paint.HasProperty("_Smoothness") ||
+            (elantraPaint != null && paint != elantraPaint))
+        {
+            Debug.LogError($"CarTextureChanger: Unexpected Elantra paint slot '{paint}'.");
+            return false;
+        }
+
+        elantraPaint = paint;
+        return true;
+    }
+
+    // A handled Elantra request must never fall through to the scene Audi, even on failure.
+    private bool HandleElantraSelection(MaterialProfile requested, Image button = null,
+        Texture2D overrideTexture = null, Texture2D overrideNormal = null)
+    {
+        if (!IsElantra) return false;
+        if (!BindElantraPaint()) return true;
+
+        if (requested == null) // Original, including the existing AR Reset sequence.
+        {
+            tintBeforeMatte = null;
+            elantraOwner.ResetToDefaultPink();
+            if (button != null) HighlightSelectedButton(button);
+            return true;
+        }
+
+        if (elantraProfiles == null) LoadElantraProfiles();
+        if (!elantraProfiles.TryGetValue(requested, out MaterialProfile finish))
+        {
+            Debug.LogError("CarTextureChanger: Unknown Elantra finish.");
+            return true;
+        }
+
+        bool matte = requested == matteBlackProfile;
+        Texture2D map = matte ? null : overrideTexture ?? finish.texture;
+        Texture2D normal = finish.bumpScale > 0f ? overrideNormal ?? finish.normalMap : null;
+        if (!matte && map == null)
+        {
+            Debug.LogError($"CarTextureChanger: Missing Elantra {finish.profileName} texture.");
+            return true;
+        }
+
+        // A swatch selected while matte is active takes precedence over the saved tint.
+        Color live = elantraPaint.GetColor("_BaseColor");
+        Color tint = tintBeforeMatte.HasValue && live == MatteBlack ? tintBeforeMatte.Value : live;
+        tintBeforeMatte = matte ? tint : (Color?)null;
+        elantraPaint.SetColor("_BaseColor", matte ? MatteBlack : tint);
+        elantraPaint.SetTexture("_BaseMap", map);
+        elantraPaint.SetTextureScale("_BaseMap", finish.tiling);
+        elantraPaint.SetTextureOffset("_BaseMap", Vector2.zero);
+        elantraPaint.SetFloat("_Metallic", finish.metallic);
+        elantraPaint.SetFloat("_Smoothness", finish.smoothness);
+        elantraPaint.SetTexture("_BumpMap", normal);
+        elantraPaint.SetFloat("_BumpScale", normal != null ? finish.bumpScale : 0f);
+        if (normal != null) elantraPaint.EnableKeyword("_NORMALMAP");
+        else elantraPaint.DisableKeyword("_NORMALMAP");
+
+        if (button != null) HighlightSelectedButton(button);
+        Debug.Log($"CarTextureChanger: Elantra {finish.profileName}, map={map}, " +
+            $"filter={map?.filterMode}, aniso={map?.anisoLevel}, normal={normal}");
+        return true;
+    }
+
     void Start()
     {
         LoadResourcesIfMissing();
-        InitializeMaterials();
+        if (!IsElantra) InitializeMaterials();
         SetupUIThumbnails();
     }
 
@@ -266,6 +405,7 @@ public class CarTextureChanger : MonoBehaviour
 
     public void ApplyCarbon()
     {
+        if (HandleElantraSelection(carbonProfile, carbonButtonImage)) return;
         carbonProfile.texture = carbonTexture != null ? carbonTexture : Resources.Load<Texture2D>("CarTextures/Fabric004_2K-PNG_Color");
         carbonProfile.normalMap = carbonNormalMap != null ? carbonNormalMap : Resources.Load<Texture2D>("CarTextures/Fabric004_2K_Normal");
         ApplyProfile(carbonProfile);
@@ -274,6 +414,7 @@ public class CarTextureChanger : MonoBehaviour
 
     public void ApplyTitanium()
     {
+        if (HandleElantraSelection(titaniumProfile, titaniumButtonImage)) return;
         titaniumProfile.texture = titaniumTexture != null ? titaniumTexture : Resources.Load<Texture2D>("CarTextures/Metal059A_2K-PNG_Color");
         ApplyProfile(titaniumProfile);
         HighlightSelectedButton(titaniumButtonImage);
@@ -281,6 +422,7 @@ public class CarTextureChanger : MonoBehaviour
 
     public void ApplyForgedCarbon()
     {
+        if (HandleElantraSelection(forgedCarbonProfile, forgedCarbonButtonImage)) return;
         Texture2D col = (forgedCarbonTexture != null && forgedCarbonTexture.name != "forged carbon") ? forgedCarbonTexture : Resources.Load<Texture2D>("CarTextures/forged_carbon_2k_color");
         if (col == null) col = forgedCarbonTexture;
         forgedCarbonProfile.texture = col;
@@ -291,6 +433,7 @@ public class CarTextureChanger : MonoBehaviour
 
     public void ApplyMatteBlack()
     {
+        if (HandleElantraSelection(matteBlackProfile, matteBlackButtonImage)) return;
         matteBlackProfile.texture = null; // Smooth solid deep-black paint body (no carbon pattern)
         matteBlackProfile.normalMap = null;
         ApplyProfile(matteBlackProfile);
@@ -299,6 +442,7 @@ public class CarTextureChanger : MonoBehaviour
 
     public void ApplyBrushedAluminium()
     {
+        if (HandleElantraSelection(aluminiumProfile, aluminiumButtonImage)) return;
         aluminiumProfile.texture = brushedAluminiumTexture != null ? brushedAluminiumTexture : Resources.Load<Texture2D>("CarTextures/Metal051A_2K-PNG_Color");
         aluminiumProfile.normalMap = brushedAluminiumNormalMap != null ? brushedAluminiumNormalMap : Resources.Load<Texture2D>("CarTextures/Metal051A_2K_Normal");
         ApplyProfile(aluminiumProfile);
@@ -307,12 +451,14 @@ public class CarTextureChanger : MonoBehaviour
 
     public void Original()
     {
+        if (HandleElantraSelection(null, originalButtonImage)) return;
         ApplyOriginal();
         HighlightSelectedButton(originalButtonImage);
     }
 
     public void ApplyOriginal()
     {
+        if (HandleElantraSelection(null)) return;
         if (!isInitialized || cachedBodyMaterials.Count == 0)
         {
             if (!InitializeMaterials())
@@ -488,6 +634,7 @@ public class CarTextureChanger : MonoBehaviour
 
     public void ApplyProfile(MaterialProfile profile, Texture2D overrideTexture = null, Texture2D overrideNormal = null)
     {
+        if (HandleElantraSelection(profile, null, overrideTexture, overrideNormal)) return;
         if (tapToPlace != null)
         {
             GameObject currentPlacedCar = tapToPlace.GetPlacedCar();

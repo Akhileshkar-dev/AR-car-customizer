@@ -187,6 +187,8 @@ public class CarInteriorMaterialController : MonoBehaviour
             if (placedCar != null) return placedCar;
         }
 
+        // Never bind the selected Elantra to the scene Audi before placement.
+        if (ElantraInterior.IsSelected) return null;
         GameObject sceneCar = GameObject.Find("AR_R8_Customizer");
         if (sceneCar != null) return sceneCar;
 
@@ -202,6 +204,12 @@ public class CarInteriorMaterialController : MonoBehaviour
 
         trackedCar = car;
         categoryRenderers.Clear();
+        if (car.TryGetComponent<ElantraInterior>(out var cabin))
+        {
+            foreach (InteriorMaterialCategory cat in Enum.GetValues(typeof(InteriorMaterialCategory)))
+                if (cat != InteriorMaterialCategory.None) categoryRenderers[cat] = cabin.Targets(cat);
+            return;
+        }
 
         // Initialize lists for all categories
         foreach (InteriorMaterialCategory cat in Enum.GetValues(typeof(InteriorMaterialCategory)))
@@ -309,6 +317,11 @@ public class CarInteriorMaterialController : MonoBehaviour
 
     public List<Renderer> GetRenderersForCategory(InteriorMaterialCategory category)
     {
+        var placed = GetTargetCar();
+        if (placed && placed.TryGetComponent<ElantraInterior>(out var cabin))
+            return cabin.Targets(category);
+        if (!placed && ElantraInterior.IsSelected) return new List<Renderer>();
+
         if (category == InteriorMaterialCategory.None) return new List<Renderer>();
 
         if (trackedCar == null || categoryRenderers.Count == 0 || !categoryRenderers.ContainsKey(category) || categoryRenderers[category].Count == 0)
