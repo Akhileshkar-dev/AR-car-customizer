@@ -36,6 +36,9 @@ public class WheelStyleUI : MonoBehaviour
     // FIND CURRENT AR R8 CUSTOMIZER
     // =========================================================
 
+    private static bool HondaSelected => SelectedCarSession.HasSelectedCar &&
+        SelectedCarSession.SelectedCar.CarPrefab.TryGetComponent<HondaWheelStyles>(out _);
+
     private void FindCurrentCar()
     {
         Debug.Log("WheelStyleUI: Finding AR_R8_Customizer...");
@@ -55,6 +58,13 @@ public class WheelStyleUI : MonoBehaviour
                 FindWheelAnimatorInsideCar();
                 return;
             }
+        }
+
+        if (HondaSelected)
+        {
+            arR8Customizer = null;
+            wheelStyleAnimator = null;
+            return;
         }
 
         if (arR8Customizer != null)
@@ -222,6 +232,15 @@ public class WheelStyleUI : MonoBehaviour
 
     public void SelectStyle(int styleNumber)
     {
+        if (HondaSelected)
+        {
+            var placed = tapToPlace ? tapToPlace.GetPlacedCar() : null;
+            if (!placed || !placed.TryGetComponent<HondaWheelStyles>(out _)) return;
+            if (placed != arR8Customizer || !wheelStyleAnimator || wheelStyleAnimator.gameObject != placed)
+                ConnectToCurrentCar();
+            if (!wheelStyleAnimator || wheelStyleAnimator.gameObject != placed) return;
+        }
+
         Debug.Log(
             "WheelStyleUI: SelectStyle(" +
             styleNumber +

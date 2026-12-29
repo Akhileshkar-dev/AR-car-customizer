@@ -23,6 +23,7 @@ public class ARCarCapture : MonoBehaviour
     public Text toastText;
 
     private bool isCapturing = false;
+    public bool IsCapturing => isCapturing;
 
     // Premium notification UI (created at runtime)
     private GameObject notificationRoot;

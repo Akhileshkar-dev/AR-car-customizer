@@ -457,6 +457,11 @@ public class CarInteriorColorChanger : MonoBehaviour
     /// </summary>
     public void ApplyColorToCategory(InteriorMaterialCategory category, Color newColor)
     {
+        ApplyCategoryColor(category, newColor, recordSelection: true);
+    }
+
+    private void ApplyCategoryColor(InteriorMaterialCategory category, Color newColor, bool recordSelection)
+    {
         var placed = GetTargetCar();
         if (placed && placed.TryGetComponent<ElantraInterior>(out var cabin))
         {
@@ -556,8 +561,9 @@ public class CarInteriorColorChanger : MonoBehaviour
             }
         }
 
-        // Store custom color for this category to support AR re-placement
-        appliedCategoryColors[category] = newColor;
+        // Reapplication enumerates this dictionary and must not write back into it.
+        if (recordSelection)
+            appliedCategoryColors[category] = newColor;
     }
 
     public void ReapplyAllCategoryColors()
@@ -571,7 +577,7 @@ public class CarInteriorColorChanger : MonoBehaviour
 
         foreach (var kvp in appliedCategoryColors)
         {
-            ApplyColorToCategory(kvp.Key, kvp.Value);
+            ApplyCategoryColor(kvp.Key, kvp.Value, recordSelection: false);
         }
     }
 

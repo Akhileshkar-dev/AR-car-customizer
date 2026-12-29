@@ -4,6 +4,7 @@ using UnityEngine;
 public class CarColorChanger : MonoBehaviour
 {
     public Renderer[] bodyParts;
+    private HondaExterior honda;
 
     [Tooltip("Only bodyParts[0], material slot 0. Requires one renderer with one approved material.")]
     [SerializeField] private bool useSinglePaintSlot;
@@ -66,6 +67,11 @@ public class CarColorChanger : MonoBehaviour
 
     private void ChangeColor(Color newColor)
     {
+        if (honda)
+        {
+            honda.SetColour(newColor);
+            return;
+        }
         EnsureBodyParts();
         string vehicleName = gameObject != null ? gameObject.name : "<null>";
 
@@ -236,6 +242,7 @@ public class CarColorChanger : MonoBehaviour
 
     void Awake()
     {
+        if (TryGetComponent(out honda)) return;
         if (useSinglePaintSlot)
         {
             InitializePaintSlot();
@@ -248,6 +255,11 @@ public class CarColorChanger : MonoBehaviour
 
     public void ResetToDefaultPink()
     {
+        if (honda)
+        {
+            honda.Restore();
+            return;
+        }
         if (useSinglePaintSlot)
         {
             if (paintRenderer == null || runtimePaint == null || factoryPaint == null ||

@@ -38,6 +38,9 @@ public class WheelStyleAnimator : MonoBehaviour
     private Transform[] currentWheels;
 
     private bool isAnimating = false;
+    private HondaWheelStyles honda;
+    public bool HasCustomWheels => honda ? honda.HasCustomWheels :
+        isAnimating || (currentWheels != null && currentWheels != defaultWheels);
     private Coroutine activeAnimationCoroutine;
 
     private Dictionary<Transform, Vector3> originalPositions =
@@ -51,8 +54,14 @@ public class WheelStyleAnimator : MonoBehaviour
     // START
     // =========================================================
 
+    private void Awake()
+    {
+        TryGetComponent(out honda);
+    }
+
     private void Start()
     {
+        if (honda) return;
         Debug.Log("========================================");
         Debug.Log("       WHEEL STYLE SYSTEM START");
         Debug.Log("========================================");
@@ -417,6 +426,7 @@ public class WheelStyleAnimator : MonoBehaviour
 
     public void SelectStyle1()
     {
+        if (honda) { honda.Animate(1, duration); return; }
         InitializeRimMaterials();
         Debug.Log("WheelCustomizer: Style 1 selected — Factory Silver");
 
@@ -430,6 +440,7 @@ public class WheelStyleAnimator : MonoBehaviour
 
     public void SelectStyle2()
     {
+        if (honda) { honda.Animate(2, duration); return; }
         InitializeRimMaterials();
         Debug.Log("WheelCustomizer: Style 2 selected — Gunmetal");
 
@@ -443,6 +454,7 @@ public class WheelStyleAnimator : MonoBehaviour
 
     public void SelectStyle3()
     {
+        if (honda) { honda.Animate(3, duration); return; }
         InitializeRimMaterials();
         Debug.Log("WheelCustomizer: Style 3 selected — Chrome");
 
@@ -456,6 +468,7 @@ public class WheelStyleAnimator : MonoBehaviour
 
     public void SelectStyle4()
     {
+        if (honda) { honda.Animate(4, duration); return; }
         InitializeRimMaterials();
         Debug.Log("WheelCustomizer: Style 4 selected — Burgundy");
 
@@ -469,6 +482,7 @@ public class WheelStyleAnimator : MonoBehaviour
 
     public void SelectStyle5()
     {
+        if (honda) { honda.Animate(5, duration); return; }
         InitializeRimMaterials();
         Debug.Log("WheelCustomizer: Style 5 selected — Navy Blue");
 
@@ -482,6 +496,7 @@ public class WheelStyleAnimator : MonoBehaviour
 
     public void SelectStyle6()
     {
+        if (honda) { honda.Animate(6, duration); return; }
         InitializeRimMaterials();
         Debug.Log("WheelCustomizer: Style 6 selected — Light Silver");
 
@@ -851,6 +866,7 @@ public class WheelStyleAnimator : MonoBehaviour
 
     public void RestoreDefaultWheelsImmediate()
     {
+        if (honda) { honda.Select(1); return; }
         if (activeAnimationCoroutine != null)
         {
             StopCoroutine(activeAnimationCoroutine);
@@ -878,6 +894,7 @@ public class WheelStyleAnimator : MonoBehaviour
 
     public void ResetWheelStyle()
     {
+        if (honda) { honda.Select(1); return; }
         if (activeAnimationCoroutine != null)
         {
             StopCoroutine(activeAnimationCoroutine);
@@ -924,6 +941,7 @@ public class WheelStyleAnimator : MonoBehaviour
 
     public void InitializeRimMaterials()
     {
+        if (honda) return;
         if (materialsInitialized)
             return;
 

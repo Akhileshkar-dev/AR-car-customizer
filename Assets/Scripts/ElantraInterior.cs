@@ -10,6 +10,16 @@ public sealed class ElantraInterior : MonoBehaviour
     public MeshRenderer seats, dashboard, doors, grip, gripMain, accents;
     public Texture2D leatherNormal, suede, suedeNormal, carbon, carbonNormal, metal, metalNormal;
 
+    // Optional per-prefab settings. Existing Elantra bindings use two grips,
+    // native shader units and the camera controller's standard clip distance.
+    [SerializeField] private bool singleSteeringRenderer;
+    [SerializeField, Min(0)] private float projectionScale = 1f;
+    [SerializeField, Min(0)] private float localNearClip;
+
+    public float CameraNearClip(float fallback) => localNearClip > 0f
+        ? Mathf.Min(fallback, Mathf.Max(.0001f, localNearClip * Mathf.Abs(transform.lossyScale.z)))
+        : fallback;
+
     sealed class Group
     {
         public MeshRenderer[] targets;
@@ -53,7 +63,8 @@ public sealed class ElantraInterior : MonoBehaviour
         Bind(InteriorMaterialCategory.Seats, seats);
         Bind(InteriorMaterialCategory.Dashboard, dashboard);
         Bind(InteriorMaterialCategory.DoorPanels, doors);
-        Bind(InteriorMaterialCategory.Steering, grip, gripMain);
+        if (singleSteeringRenderer) Bind(InteriorMaterialCategory.Steering, grip);
+        else Bind(InteriorMaterialCategory.Steering, grip, gripMain);
         Bind(InteriorMaterialCategory.Accents, accents);
     }
 
@@ -86,13 +97,13 @@ public sealed class ElantraInterior : MonoBehaviour
         if (tint.HasValue) g.tint = tint;
 
         if (!g.instance)
-            g.instance = new Material(finishShader) { name = "Elantra " + category };
+            g.instance = new Material(finishShader) { name = (singleSteeringRenderer ? gameObject.name : "Elantra") + " " + category };
         var m = g.instance;
         void Finish(Texture map, Texture normal, float repeat, float strength, float metallic, float smooth)
         {
             m.SetTexture("_BaseMap", map);
             m.SetTexture("_BumpMap", normal);
-            m.SetFloat("_Repeat", repeat);
+            m.SetFloat("_Repeat", repeat * (projectionScale > 0f ? projectionScale : 1f));
             m.SetFloat("_BumpScale", strength);
             m.SetFloat("_Metallic", metallic);
             m.SetFloat("_Smoothness", smooth);

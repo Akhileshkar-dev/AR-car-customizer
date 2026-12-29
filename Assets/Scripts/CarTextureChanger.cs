@@ -203,9 +203,33 @@ public class CarTextureChanger : MonoBehaviour
     }
 
     // A handled Elantra request must never fall through to the scene Audi, even on failure.
-    private bool HandleElantraSelection(MaterialProfile requested, Image button = null,
+    private static bool HondaSelected => SelectedCarSession.HasSelectedCar &&
+        SelectedCarSession.SelectedCar.CarPrefab.TryGetComponent<HondaExterior>(out _);
+
+    private bool HandleVehicleSelection(MaterialProfile requested, Image button = null,
         Texture2D overrideTexture = null, Texture2D overrideNormal = null)
     {
+        if (!tapToPlace) tapToPlace = UnityEngine.Object.FindAnyObjectByType<TapToPlace>();
+        var placed = tapToPlace ? tapToPlace.GetPlacedCar() : null;
+        if (placed && placed.TryGetComponent<HondaExterior>(out var honda))
+        {
+            HondaExterior.Finish finishId;
+            if (requested == null) finishId = HondaExterior.Finish.Original;
+            else if (requested == carbonProfile) finishId = HondaExterior.Finish.Carbon;
+            else if (requested == titaniumProfile) finishId = HondaExterior.Finish.Titanium;
+            else if (requested == forgedCarbonProfile) finishId = HondaExterior.Finish.ForgedCarbon;
+            else if (requested == matteBlackProfile) finishId = HondaExterior.Finish.MatteBlack;
+            else if (requested == aluminiumProfile) finishId = HondaExterior.Finish.BrushedAluminium;
+            else
+            {
+                Debug.LogError("CarTextureChanger: Unknown Honda finish.", this);
+                return true;
+            }
+            if (honda.Apply(finishId) && button) HighlightSelectedButton(button);
+            return true;
+        }
+        // A pending Honda placement must never fall through to the scene Audi.
+        if (HondaSelected) return true;
         if (!IsElantra) return false;
         if (!BindElantraPaint()) return true;
 
@@ -257,7 +281,7 @@ public class CarTextureChanger : MonoBehaviour
     void Start()
     {
         LoadResourcesIfMissing();
-        if (!IsElantra) InitializeMaterials();
+        if (!IsElantra && !HondaSelected) InitializeMaterials();
         SetupUIThumbnails();
     }
 
@@ -405,7 +429,7 @@ public class CarTextureChanger : MonoBehaviour
 
     public void ApplyCarbon()
     {
-        if (HandleElantraSelection(carbonProfile, carbonButtonImage)) return;
+        if (HandleVehicleSelection(carbonProfile, carbonButtonImage)) return;
         carbonProfile.texture = carbonTexture != null ? carbonTexture : Resources.Load<Texture2D>("CarTextures/Fabric004_2K-PNG_Color");
         carbonProfile.normalMap = carbonNormalMap != null ? carbonNormalMap : Resources.Load<Texture2D>("CarTextures/Fabric004_2K_Normal");
         ApplyProfile(carbonProfile);
@@ -414,7 +438,7 @@ public class CarTextureChanger : MonoBehaviour
 
     public void ApplyTitanium()
     {
-        if (HandleElantraSelection(titaniumProfile, titaniumButtonImage)) return;
+        if (HandleVehicleSelection(titaniumProfile, titaniumButtonImage)) return;
         titaniumProfile.texture = titaniumTexture != null ? titaniumTexture : Resources.Load<Texture2D>("CarTextures/Metal059A_2K-PNG_Color");
         ApplyProfile(titaniumProfile);
         HighlightSelectedButton(titaniumButtonImage);
@@ -422,7 +446,7 @@ public class CarTextureChanger : MonoBehaviour
 
     public void ApplyForgedCarbon()
     {
-        if (HandleElantraSelection(forgedCarbonProfile, forgedCarbonButtonImage)) return;
+        if (HandleVehicleSelection(forgedCarbonProfile, forgedCarbonButtonImage)) return;
         Texture2D col = (forgedCarbonTexture != null && forgedCarbonTexture.name != "forged carbon") ? forgedCarbonTexture : Resources.Load<Texture2D>("CarTextures/forged_carbon_2k_color");
         if (col == null) col = forgedCarbonTexture;
         forgedCarbonProfile.texture = col;
@@ -433,7 +457,7 @@ public class CarTextureChanger : MonoBehaviour
 
     public void ApplyMatteBlack()
     {
-        if (HandleElantraSelection(matteBlackProfile, matteBlackButtonImage)) return;
+        if (HandleVehicleSelection(matteBlackProfile, matteBlackButtonImage)) return;
         matteBlackProfile.texture = null; // Smooth solid deep-black paint body (no carbon pattern)
         matteBlackProfile.normalMap = null;
         ApplyProfile(matteBlackProfile);
@@ -442,7 +466,7 @@ public class CarTextureChanger : MonoBehaviour
 
     public void ApplyBrushedAluminium()
     {
-        if (HandleElantraSelection(aluminiumProfile, aluminiumButtonImage)) return;
+        if (HandleVehicleSelection(aluminiumProfile, aluminiumButtonImage)) return;
         aluminiumProfile.texture = brushedAluminiumTexture != null ? brushedAluminiumTexture : Resources.Load<Texture2D>("CarTextures/Metal051A_2K-PNG_Color");
         aluminiumProfile.normalMap = brushedAluminiumNormalMap != null ? brushedAluminiumNormalMap : Resources.Load<Texture2D>("CarTextures/Metal051A_2K_Normal");
         ApplyProfile(aluminiumProfile);
@@ -451,14 +475,14 @@ public class CarTextureChanger : MonoBehaviour
 
     public void Original()
     {
-        if (HandleElantraSelection(null, originalButtonImage)) return;
+        if (HandleVehicleSelection(null, originalButtonImage)) return;
         ApplyOriginal();
         HighlightSelectedButton(originalButtonImage);
     }
 
     public void ApplyOriginal()
     {
-        if (HandleElantraSelection(null)) return;
+        if (HandleVehicleSelection(null)) return;
         if (!isInitialized || cachedBodyMaterials.Count == 0)
         {
             if (!InitializeMaterials())
@@ -542,6 +566,7 @@ public class CarTextureChanger : MonoBehaviour
             GameObject placedCar = tapToPlace.GetPlacedCar();
             if (placedCar != null)
             {
+                if (placedCar.TryGetComponent<HondaExterior>(out _)) return false;
                 CarColorChanger placedChanger = placedCar.GetComponent<CarColorChanger>();
                 if (placedChanger != null)
                 {
@@ -634,7 +659,7 @@ public class CarTextureChanger : MonoBehaviour
 
     public void ApplyProfile(MaterialProfile profile, Texture2D overrideTexture = null, Texture2D overrideNormal = null)
     {
-        if (HandleElantraSelection(profile, null, overrideTexture, overrideNormal)) return;
+        if (HandleVehicleSelection(profile, null, overrideTexture, overrideNormal)) return;
         if (tapToPlace != null)
         {
             GameObject currentPlacedCar = tapToPlace.GetPlacedCar();

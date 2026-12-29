@@ -49,6 +49,7 @@ public class CarInteriorCameraController : MonoBehaviour
     public bool IsInInteriorView { get; private set; } = false;
 
     private bool isTransitioning = false;
+    public bool IsInOrTransitioningInterior => IsInInteriorView || isTransitioning;
     private Coroutine transitionCoroutine;
 
     private bool hasCabinSnapshot;
@@ -656,7 +657,9 @@ public class CarInteriorCameraController : MonoBehaviour
         mouseStartedOnUI = false;
 
         // Set near clip plane small enough so interior meshes (steering wheel, seats) are not clipped
-        targetCamera.nearClipPlane = Mathf.Min(savedNearClip, 0.015f);
+        float nearClip = Mathf.Min(savedNearClip, 0.015f);
+        targetCamera.nearClipPlane = car.TryGetComponent<ElantraInterior>(out var cabin)
+            ? cabin.CameraNearClip(nearClip) : nearClip;
 
         IsInInteriorView = true;
 

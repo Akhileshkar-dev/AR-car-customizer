@@ -245,10 +245,13 @@ public class ARCarPinchScale : MonoBehaviour
         {
             // Non-compounding linear scaling based on baseline distance delta
             float distanceDelta = currentDistance - initialPinchDistance;
+            // Gesture tuning is in the original 0.03-scale model units.
+            // Keep the same physical zoom range for metre-scale imports too.
+            float units = baseScale / 0.03f;
             targetScale = Mathf.Clamp(
-                baseScaleAtPinchStart + (distanceDelta * pinchSensitivity),
-                minScale,
-                maxScale
+                baseScaleAtPinchStart + (distanceDelta * pinchSensitivity * units),
+                minScale * units,
+                maxScale * units
             );
         }
     }

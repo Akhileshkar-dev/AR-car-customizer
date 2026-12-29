@@ -574,20 +574,23 @@ public class TapToPlace : MonoBehaviour
         // Force Unity engine scene transform & bounds update
         Physics.SyncTransforms();
 
-        // Locate the four active Default wheel objects
-        Transform defaultFront = FindDeepChild(placedCar.transform, "Default_Front");
-        Transform defaultFrontOther = FindDeepChild(placedCar.transform, "Default_Front_OtherSide");
-        Transform defaultRear = FindDeepChild(placedCar.transform, "Default_Rear");
-        Transform defaultRearOther = FindDeepChild(placedCar.transform, "Default_Rear_OtherSide");
-
-        Transform[] wheelTransforms = new Transform[]
+        // Fixed tyre renderers stay at ground level while the interchangeable rims shrink.
+        // Honda uses one combined tyre mesh. Audi's imported tyres have numeric names.
+        Transform[] wheelTransforms = new Transform[4];
+        foreach (Renderer r in placedCar.GetComponentsInChildren<Renderer>(false))
         {
-            defaultFront,
-            defaultFrontOther,
-            defaultRear,
-            defaultRearOther
-        };
+            if (!r.enabled) continue;
+            switch (r.name)
+            {
+                case "tyre": case "LF_Tyre": case "Mesh3": wheelTransforms[0] = r.transform; break;
+                case "RF_Tyre": case "Mesh155": wheelTransforms[1] = r.transform; break;
+                case "LR_Tyre": case "Mesh11": wheelTransforms[2] = r.transform; break;
+                case "RR_Tyre": case "Mesh163": wheelTransforms[3] = r.transform; break;
+            }
+        }
 
+        var (defaultFront, defaultFrontOther, defaultRear, defaultRearOther) =
+            (wheelTransforms[0], wheelTransforms[1], wheelTransforms[2], wheelTransforms[3]);
         float frontMinY = float.MaxValue;
         float frontOtherMinY = float.MaxValue;
         float rearMinY = float.MaxValue;
@@ -660,8 +663,9 @@ public class TapToPlace : MonoBehaviour
         Debug.Log("[GROUND DEBUG] Actual Lowest Wheel Y: " + lowestWheelY.ToString("F4"));
         Debug.Log("[GROUND DEBUG] Ground Correction: " + verticalOffset.ToString("F4"));
 
-        // Move the FINAL CAR ROOT/PIVOT vertically by exactly that offset
-        if (rotationPivot != null)
+        // At placement keep the scale pivot on the plane. The corrected local
+        // offset then scales with the vehicle during a pinch. Drag moves the pivot.
+        if (rotationPivot != null && hasCapturedInitialSnapshot)
         {
             rotationPivot.transform.position +=
                 new Vector3(0f, verticalOffset, 0f);
@@ -699,17 +703,6 @@ public class TapToPlace : MonoBehaviour
         }
     }
 
-    private Transform FindDeepChild(Transform parent, string childName)
-    {
-        if (parent == null) return null;
-        foreach (Transform child in parent)
-        {
-            if (child.name == childName) return child;
-            Transform result = FindDeepChild(child, childName);
-            if (result != null) return result;
-        }
-        return null;
-    }
 
 
     // =========================================================

@@ -6,6 +6,7 @@ using UnityEngine.UI;
 public class CarSelectionManager : MonoBehaviour
 {
     private int currentSelectedCarIndex = -1;
+    private bool isLaunching;
     private CarSelectionCard[] spawnedCards;
 
     [Header("Car Database (10 Slots)")]
@@ -20,6 +21,7 @@ public class CarSelectionManager : MonoBehaviour
 
     private void Start()
     {
+        SelectedCarSession.Clear();
         if (confirmLaunchButton != null)
         {
             confirmLaunchButton.onClick.RemoveListener(ConfirmAndLaunchAR);
@@ -66,6 +68,7 @@ public class CarSelectionManager : MonoBehaviour
 
     public void SelectCar(int carIndex)
     {
+        if (isLaunching) return;
         if (carDatabase == null || carIndex < 0 || carIndex >= carDatabase.Length)
             return;
 
@@ -110,6 +113,7 @@ public class CarSelectionManager : MonoBehaviour
 
     public void ConfirmAndLaunchAR()
     {
+        if (isLaunching) return;
         if (carDatabase == null || currentSelectedCarIndex < 0 || currentSelectedCarIndex >= carDatabase.Length)
         {
             Debug.LogWarning("CarSelectionManager: No valid car selected to launch AR.");
@@ -123,12 +127,19 @@ public class CarSelectionManager : MonoBehaviour
             return;
         }
 
-        SelectedCarSession.SetSelectedCar(selectedData);
-
         string targetScene = !string.IsNullOrEmpty(selectedData.CustomizationSceneName)
             ? selectedData.CustomizationSceneName
             : "MainScene";
 
+        if (!Application.CanStreamedLevelBeLoaded(targetScene))
+        {
+            Debug.LogError($"CarSelectionManager: Cannot load '{targetScene}'. Check Build Profiles.", this);
+            return;
+        }
+
+        isLaunching = true;
+        if (confirmLaunchButton != null) confirmLaunchButton.interactable = false;
+        SelectedCarSession.SetSelectedCar(selectedData);
         Debug.Log($"CarSelectionManager: Launching '{targetScene}' with '{selectedData.CarName}'");
         SceneManager.LoadScene(targetScene);
     }
