@@ -8,6 +8,8 @@ public sealed class ElantraInterior : MonoBehaviour
     public Transform driverEyePoint, dashboardLookTarget;
     public Shader finishShader;
     public MeshRenderer seats, dashboard, doors, grip, gripMain, accents;
+    // Multi-mesh interiors can supply a complete group instead of the single renderer.
+    [SerializeField] private MeshRenderer[] seatRenderers, doorRenderers, accentRenderers;
     public Texture2D leatherNormal, suede, suedeNormal, carbon, carbonNormal, metal, metalNormal;
 
     // Optional per-prefab settings. Existing Elantra bindings use two grips,
@@ -60,12 +62,18 @@ public sealed class ElantraInterior : MonoBehaviour
             groups.Add(category, g);
         }
 
-        Bind(InteriorMaterialCategory.Seats, seats);
+        void BindGroup(InteriorMaterialCategory category, MeshRenderer[] renderers, MeshRenderer fallback)
+        {
+            if (renderers != null && renderers.Length > 0) Bind(category, renderers);
+            else Bind(category, fallback);
+        }
+
+        BindGroup(InteriorMaterialCategory.Seats, seatRenderers, seats);
         Bind(InteriorMaterialCategory.Dashboard, dashboard);
-        Bind(InteriorMaterialCategory.DoorPanels, doors);
+        BindGroup(InteriorMaterialCategory.DoorPanels, doorRenderers, doors);
         if (singleSteeringRenderer) Bind(InteriorMaterialCategory.Steering, grip);
         else Bind(InteriorMaterialCategory.Steering, grip, gripMain);
-        Bind(InteriorMaterialCategory.Accents, accents);
+        BindGroup(InteriorMaterialCategory.Accents, accentRenderers, accents);
     }
 
     public List<Renderer> Targets(InteriorMaterialCategory category) =>

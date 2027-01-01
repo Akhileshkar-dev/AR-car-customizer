@@ -5,6 +5,7 @@ public class CarColorChanger : MonoBehaviour
 {
     public Renderer[] bodyParts;
     private HondaExterior honda;
+    private CretaExterior creta;
 
     [Tooltip("Only bodyParts[0], material slot 0. Requires one renderer with one approved material.")]
     [SerializeField] private bool useSinglePaintSlot;
@@ -67,6 +68,11 @@ public class CarColorChanger : MonoBehaviour
 
     private void ChangeColor(Color newColor)
     {
+        if (creta)
+        {
+            creta.SetColour(newColor);
+            return;
+        }
         if (honda)
         {
             honda.SetColour(newColor);
@@ -242,7 +248,7 @@ public class CarColorChanger : MonoBehaviour
 
     void Awake()
     {
-        if (TryGetComponent(out honda)) return;
+        if (TryGetComponent(out honda) || TryGetComponent(out creta)) return;
         if (useSinglePaintSlot)
         {
             InitializePaintSlot();
@@ -255,6 +261,11 @@ public class CarColorChanger : MonoBehaviour
 
     public void ResetToDefaultPink()
     {
+        if (creta)
+        {
+            creta.RestoreFactory();
+            return;
+        }
         if (honda)
         {
             honda.Restore();

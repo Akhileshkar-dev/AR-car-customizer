@@ -1,0 +1,26 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: cd038a43e57bc614cbc635408a3b18b4, type: 3}
+  m_Name: CarData_Creta
+  m_EditorClassIdentifier: Assembly-CSharp::CarData
+  carName: Hyundai Creta
+  carThumbnail: {fileID: 0}
+  carPrefab: {fileID: 315881703111539566, guid: 7894dc7f2cd207249864afc0604221f0, type: 3}
+  customizationSceneName: MainScene
+  defaultARScale: 0.3
+  isAvailable: 1
+  supportsBodyColor: 1
+  supportsTextures: 1
+  supportsWheels: 1
+  supportsInterior: 1
+  supportsSpoiler: 0
+  supportsBumpers: 0

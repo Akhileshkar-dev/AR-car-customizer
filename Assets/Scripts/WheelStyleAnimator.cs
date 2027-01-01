@@ -9,6 +9,11 @@ public class WheelStyleAnimator : MonoBehaviour
     public float duration = 0.45f;
     public float moveDistance = 0.2f;
 
+    [Tooltip("Use authored rim materials and finish each squeeze before the latest queued selection.")]
+    [SerializeField] private bool fittedRims;
+    public bool UsesFittedRims => fittedRims;
+    private (Transform[] wheels, Transform parent, string label) pendingStyle;
+
     // =========================================================
     // PARENTS
     // =========================================================
@@ -538,6 +543,12 @@ public class WheelStyleAnimator : MonoBehaviour
             return;
         }
 
+        if (fittedRims && isAnimating)
+        {
+            pendingStyle = (newWheels, newParent, styleName);
+            return;
+        }
+
         if (newWheels == currentWheels && !isAnimating)
         {
             Debug.Log(
@@ -689,6 +700,12 @@ public class WheelStyleAnimator : MonoBehaviour
         Debug.Log("========================================");
         Debug.Log(styleName + " SQUEEZE TRANSITION COMPLETE");
         Debug.Log("========================================");
+        if (pendingStyle.parent)
+        {
+            var next = pendingStyle;
+            pendingStyle = default;
+            ChangeStyle(next.wheels, next.parent, next.label);
+        }
     }
 
 
@@ -867,6 +884,15 @@ public class WheelStyleAnimator : MonoBehaviour
     public void RestoreDefaultWheelsImmediate()
     {
         if (honda) { honda.Select(1); return; }
+        if (fittedRims)
+        {
+            pendingStyle = default;
+            RestoreOriginalScales(style2Wheels);
+            RestoreOriginalScales(style3Wheels);
+            RestoreOriginalScales(style4Wheels);
+            RestoreOriginalScales(style5Wheels);
+            RestoreOriginalScales(style6Wheels);
+        }
         if (activeAnimationCoroutine != null)
         {
             StopCoroutine(activeAnimationCoroutine);
@@ -894,6 +920,7 @@ public class WheelStyleAnimator : MonoBehaviour
 
     public void ResetWheelStyle()
     {
+        if (fittedRims) { RestoreDefaultWheelsImmediate(); return; }
         if (honda) { honda.Select(1); return; }
         if (activeAnimationCoroutine != null)
         {
@@ -941,7 +968,7 @@ public class WheelStyleAnimator : MonoBehaviour
 
     public void InitializeRimMaterials()
     {
-        if (honda) return;
+        if (honda || fittedRims) return;
         if (materialsInitialized)
             return;
 

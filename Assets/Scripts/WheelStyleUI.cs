@@ -39,6 +39,10 @@ public class WheelStyleUI : MonoBehaviour
     private static bool HondaSelected => SelectedCarSession.HasSelectedCar &&
         SelectedCarSession.SelectedCar.CarPrefab.TryGetComponent<HondaWheelStyles>(out _);
 
+    private static bool FittedRimsSelected => SelectedCarSession.HasSelectedCar &&
+        SelectedCarSession.SelectedCar.CarPrefab.TryGetComponent<WheelStyleAnimator>(out var animator) &&
+        animator.UsesFittedRims;
+
     private void FindCurrentCar()
     {
         Debug.Log("WheelStyleUI: Finding AR_R8_Customizer...");
@@ -60,7 +64,7 @@ public class WheelStyleUI : MonoBehaviour
             }
         }
 
-        if (HondaSelected)
+        if (HondaSelected || FittedRimsSelected)
         {
             arR8Customizer = null;
             wheelStyleAnimator = null;
@@ -232,10 +236,16 @@ public class WheelStyleUI : MonoBehaviour
 
     public void SelectStyle(int styleNumber)
     {
-        if (HondaSelected)
+        bool fitted = FittedRimsSelected;
+        if (HondaSelected || fitted)
         {
             var placed = tapToPlace ? tapToPlace.GetPlacedCar() : null;
-            if (!placed || !placed.TryGetComponent<HondaWheelStyles>(out _)) return;
+            if (!placed) return;
+            if (fitted)
+            {
+                if (!placed.TryGetComponent<WheelStyleAnimator>(out var animator) || !animator.UsesFittedRims) return;
+            }
+            else if (!placed.TryGetComponent<HondaWheelStyles>(out _)) return;
             if (placed != arR8Customizer || !wheelStyleAnimator || wheelStyleAnimator.gameObject != placed)
                 ConnectToCurrentCar();
             if (!wheelStyleAnimator || wheelStyleAnimator.gameObject != placed) return;

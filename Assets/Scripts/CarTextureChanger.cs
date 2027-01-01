@@ -203,15 +203,18 @@ public class CarTextureChanger : MonoBehaviour
     }
 
     // A handled Elantra request must never fall through to the scene Audi, even on failure.
-    private static bool HondaSelected => SelectedCarSession.HasSelectedCar &&
-        SelectedCarSession.SelectedCar.CarPrefab.TryGetComponent<HondaExterior>(out _);
+    private static bool HasPrefabExterior => SelectedCarSession.HasSelectedCar &&
+        (SelectedCarSession.SelectedCar.CarPrefab.TryGetComponent<HondaExterior>(out _) ||
+         SelectedCarSession.SelectedCar.CarPrefab.TryGetComponent<CretaExterior>(out _));
 
     private bool HandleVehicleSelection(MaterialProfile requested, Image button = null,
         Texture2D overrideTexture = null, Texture2D overrideNormal = null)
     {
         if (!tapToPlace) tapToPlace = UnityEngine.Object.FindAnyObjectByType<TapToPlace>();
         var placed = tapToPlace ? tapToPlace.GetPlacedCar() : null;
-        if (placed && placed.TryGetComponent<HondaExterior>(out var honda))
+        var creta = placed ? placed.GetComponent<CretaExterior>() : null;
+        var honda = placed ? placed.GetComponent<HondaExterior>() : null;
+        if (creta || honda)
         {
             HondaExterior.Finish finishId;
             if (requested == null) finishId = HondaExterior.Finish.Original;
@@ -222,14 +225,15 @@ public class CarTextureChanger : MonoBehaviour
             else if (requested == aluminiumProfile) finishId = HondaExterior.Finish.BrushedAluminium;
             else
             {
-                Debug.LogError("CarTextureChanger: Unknown Honda finish.", this);
+                Debug.LogError("CarTextureChanger: Unknown vehicle finish.", this);
                 return true;
             }
-            if (honda.Apply(finishId) && button) HighlightSelectedButton(button);
+            bool applied = creta ? creta.Apply(finishId) : honda.Apply(finishId);
+            if (applied && button) HighlightSelectedButton(button);
             return true;
         }
-        // A pending Honda placement must never fall through to the scene Audi.
-        if (HondaSelected) return true;
+        // Never fall through to the scene Audi while awaiting placement.
+        if (HasPrefabExterior) return true;
         if (!IsElantra) return false;
         if (!BindElantraPaint()) return true;
 
@@ -281,7 +285,7 @@ public class CarTextureChanger : MonoBehaviour
     void Start()
     {
         LoadResourcesIfMissing();
-        if (!IsElantra && !HondaSelected) InitializeMaterials();
+        if (!IsElantra && !HasPrefabExterior) InitializeMaterials();
         SetupUIThumbnails();
     }
 
@@ -566,7 +570,8 @@ public class CarTextureChanger : MonoBehaviour
             GameObject placedCar = tapToPlace.GetPlacedCar();
             if (placedCar != null)
             {
-                if (placedCar.TryGetComponent<HondaExterior>(out _)) return false;
+                if (placedCar.TryGetComponent<HondaExterior>(out _) ||
+                    placedCar.TryGetComponent<CretaExterior>(out _)) return false;
                 CarColorChanger placedChanger = placedCar.GetComponent<CarColorChanger>();
                 if (placedChanger != null)
                 {
