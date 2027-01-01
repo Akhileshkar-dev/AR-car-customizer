@@ -205,6 +205,7 @@ public class CarTextureChanger : MonoBehaviour
     // A handled Elantra request must never fall through to the scene Audi, even on failure.
     private static bool HasPrefabExterior => SelectedCarSession.HasSelectedCar &&
         (SelectedCarSession.SelectedCar.CarPrefab.TryGetComponent<HondaExterior>(out _) ||
+         SelectedCarSession.SelectedCar.CarPrefab.TryGetComponent<ScorpioSurface>(out _) ||
          SelectedCarSession.SelectedCar.CarPrefab.TryGetComponent<CretaExterior>(out _));
 
     private bool HandleVehicleSelection(MaterialProfile requested, Image button = null,
@@ -212,9 +213,10 @@ public class CarTextureChanger : MonoBehaviour
     {
         if (!tapToPlace) tapToPlace = UnityEngine.Object.FindAnyObjectByType<TapToPlace>();
         var placed = tapToPlace ? tapToPlace.GetPlacedCar() : null;
+        var scorpio = placed ? placed.GetComponent<ScorpioSurface>() : null;
         var creta = placed ? placed.GetComponent<CretaExterior>() : null;
         var honda = placed ? placed.GetComponent<HondaExterior>() : null;
-        if (creta || honda)
+        if (scorpio || creta || honda)
         {
             HondaExterior.Finish finishId;
             if (requested == null) finishId = HondaExterior.Finish.Original;
@@ -228,7 +230,8 @@ public class CarTextureChanger : MonoBehaviour
                 Debug.LogError("CarTextureChanger: Unknown vehicle finish.", this);
                 return true;
             }
-            bool applied = creta ? creta.Apply(finishId) : honda.Apply(finishId);
+            bool applied = scorpio ? scorpio.Apply(finishId) :
+                creta ? creta.Apply(finishId) : honda.Apply(finishId);
             if (applied && button) HighlightSelectedButton(button);
             return true;
         }
@@ -571,6 +574,7 @@ public class CarTextureChanger : MonoBehaviour
             if (placedCar != null)
             {
                 if (placedCar.TryGetComponent<HondaExterior>(out _) ||
+                    placedCar.TryGetComponent<ScorpioSurface>(out _) ||
                     placedCar.TryGetComponent<CretaExterior>(out _)) return false;
                 CarColorChanger placedChanger = placedCar.GetComponent<CarColorChanger>();
                 if (placedChanger != null)

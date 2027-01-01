@@ -61,6 +61,13 @@ internal sealed class CarCustomizationStateTracker
                 }
             }
         }
+        if (car.TryGetComponent<ScorpioSurface>(out var scorpio))
+        {
+            // Use the authored baseline even when placement and a colour click share a frame.
+            foreach (var target in scorpio.Targets)
+                paint.Add(new PaintSlot(target.renderer, target.index, scorpio.Factory));
+            return;
+        }
         var changer = car.GetComponentInChildren<CarColorChanger>(true);
         if (!changer || changer.bodyParts == null) return;
         foreach (var part in changer.bodyParts)

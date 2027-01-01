@@ -22,8 +22,64 @@ public sealed class ElantraInterior : MonoBehaviour
         ? Mathf.Min(fallback, Mathf.Max(.0001f, localNearClip * Mathf.Abs(transform.lossyScale.z)))
         : fallback;
 
+    [System.Serializable]
+    struct CabinSlot
+    {
+        public InteriorMaterialCategory category;
+        public MeshRenderer panel;
+        public int slot;
+        public Material factory;
+    }
+
+    [SerializeField] CabinSlot[] cabinSlots;
+
+    // A panel can contain protected materials or multiple independently bound slots.
+    void BindSlots()
+    {
+        var seen = new HashSet<(MeshRenderer, int)>();
+        var panels = new Dictionary<InteriorMaterialCategory, List<MeshRenderer>>();
+        foreach (var entry in cabinSlots)
+        {
+            var panel = entry.panel;
+            if (!panel || !panel.transform.IsChildOf(transform) || !entry.factory ||
+                entry.category < InteriorMaterialCategory.Seats || entry.category > InteriorMaterialCategory.Accents ||
+                entry.slot < 0 || entry.slot >= panel.sharedMaterials.Length ||
+                panel.sharedMaterials[entry.slot] != entry.factory || !seen.Add((panel, entry.slot)))
+            {
+                Debug.LogError($"Invalid cabin slot for {entry.category} on {panel} at {entry.slot}", this);
+                return;
+            }
+
+            if (!panels.TryGetValue(entry.category, out var list))
+                panels.Add(entry.category, list = new List<MeshRenderer>());
+            if (!list.Contains(panel)) list.Add(panel);
+        }
+        foreach (var pair in panels)
+            groups.Add(pair.Key, new Group { targets = pair.Value.ToArray(), indexed = true });
+    }
+
+    void SetSlots(InteriorMaterialCategory category, Material instance, bool restore)
+    {
+        foreach (var entry in cabinSlots)
+        {
+            if (entry.category != category || !entry.panel) continue;
+            var materials = entry.panel.sharedMaterials;
+            var current = materials[entry.slot];
+            if (current != entry.factory && current != instance)
+            {
+                Debug.LogError($"Unexpected material on {entry.panel.name} at {entry.slot}", this);
+                continue;
+            }
+            var next = restore ? entry.factory : instance;
+            if (current == next) continue;
+            materials[entry.slot] = next;
+            entry.panel.sharedMaterials = materials;
+        }
+    }
+
     sealed class Group
     {
+        public bool indexed;
         public MeshRenderer[] targets;
         public Material[] originals;
         public Material instance;
@@ -44,6 +100,12 @@ public sealed class ElantraInterior : MonoBehaviour
 
     void Awake()
     {
+        if (cabinSlots != null && cabinSlots.Length > 0)
+        {
+            BindSlots();
+            return;
+        }
+
         var seen = new HashSet<MeshRenderer>();
         void Bind(InteriorMaterialCategory category, params MeshRenderer[] targets)
         {
@@ -126,16 +188,22 @@ public sealed class ElantraInterior : MonoBehaviour
         }
         m.SetColor("_BaseColor", g.tint ?? (g.style == InteriorStyle.GlossBlack
             ? new Color(.015f, .015f, .015f) : Color.gray));
-        foreach (var target in g.targets) target.sharedMaterial = m;
+        if (g.indexed) SetSlots(category, m, false);
+        else foreach (var target in g.targets) target.sharedMaterial = m;
     }
 
     public void RestoreFactory()
     {
-        foreach (var g in groups.Values)
+        foreach (var pair in groups)
         {
+            var g = pair.Value;
             if (g.style == InteriorStyle.None) continue;
-            for (int i = 0; i < g.targets.Length; i++)
-                if (g.targets[i]) g.targets[i].sharedMaterial = g.originals[i];
+            if (g.indexed) SetSlots(pair.Key, g.instance, true);
+            else
+            {
+                for (int i = 0; i < g.targets.Length; i++)
+                    if (g.targets[i]) g.targets[i].sharedMaterial = g.originals[i];
+            }
             g.style = InteriorStyle.None;
             g.tint = null;
         }
