@@ -9,8 +9,8 @@ public class CarSelectionManager : MonoBehaviour
     private bool isLaunching;
     private CarSelectionCard[] spawnedCards;
 
-    [Header("Car Database (10 Slots)")]
-    [SerializeField] private CarData[] carDatabase = new CarData[10];
+    [Header("Car Database (5 Slots)")]
+    [SerializeField] private CarData[] carDatabase = new CarData[5];
 
     [Header("UI & Preview References")]
     [Tooltip("Assign the Content transform containing the CarCards")]
