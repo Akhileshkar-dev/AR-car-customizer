@@ -105,7 +105,7 @@ public class PanelManager : MonoBehaviour
             BindInteriorPanelColorButtons();
     }
 
-    private void BindPanelButton(Button button, UnityEngine.Events.UnityAction callback)
+    internal void BindPanelButton(Button button, UnityEngine.Events.UnityAction callback)
     {
         if (button == null) return;
 
@@ -560,7 +560,47 @@ public class PanelManager : MonoBehaviour
         NotifyPanelStateChanged();
     }
 
-    public GameObject CreateCarInfoPanelRuntime()
+    private static (string title, string body)[] VehicleFacts(string name)
+    {
+        // Reference specifications describe a production variant, not inferred equipment on the 3D model.
+        switch (name)
+        {
+            case "Hyundai Elantra N":
+                return new[] {
+                    ("PERFORMANCE SEDAN", "The Elantra N pairs a four-door sedan body with Hyundai's N performance hardware. Look for the low front lip and raised rear wing."),
+                    ("TURBO POWER", "The 2.0-litre turbocharged engine produces 280 PS in Hyundai's global specification. A broad torque band helps it accelerate out of corners."),
+                    ("CHASSIS", "The integrated drive axle combines the wheel hub, bearing and drive shaft. Hyundai drew on its rally experience for this design."),
+                    ("TRY IN AR", "Pair the dark carbon weave with silver rims. Walk around the rear to see how the wing changes the silhouette.") };
+            case "Honda City 2017":
+                return new[] {
+                    ("EVERYDAY SEDAN", "The 2017 City is a four-door sedan. Its low bonnet, rising shoulder line and separate boot give it a long, tapered profile."),
+                    ("PETROL OPTION", "In India the 1.5-litre i-VTEC petrol engine produced 119 PS and 145 Nm. Buyers could choose a five-speed manual or a CVT."),
+                    ("DIESEL OPTION", "Honda also offered a 1.5-litre i-DTEC diesel with 100 PS. Engine and equipment choices varied by market."),
+                    ("TRY IN AR", "Compare the woven carbon and grey forged finishes across the bonnet. Keep the same rims to see how the surface changes.") };
+            case "Hyundai Creta":
+                return new[] {
+                    ("COMPACT SUV", "The Creta combines a tall cabin with a compact footprint. The upright front end and pronounced wheel arches give it a distinctive stance."),
+                    ("ENGINE RANGE", "In India, Creta options include 1.5-litre petrol, diesel and turbo-petrol engines. The turbo-petrol version delivers 160 PS."),
+                    ("TRANSMISSIONS", "Depending on the engine, choices include a manual, an iVT, a six-speed automatic or a seven-speed dual-clutch transmission."),
+                    ("TRY IN AR", "View the car from the side and compare light and dark wheels against the arch trim. Then enter the cabin to match the seat and door colours.") };
+            case "Mahindra Scorpio N":
+                return new[] {
+                    ("LADDER-FRAME SUV", "The Scorpio N uses a body-on-frame layout. Its high bonnet and tall, upright cabin give it a commanding profile."),
+                    ("POWERTRAINS", "Mahindra offers mStallion turbo-petrol and mHawk diesel engines. The petrol engine was rated at 200 PS at the Indian launch."),
+                    ("FOUR-WHEEL DRIVE", "Selected diesel variants offer the 4XPLOR system. Terrain modes help adapt how power reaches the wheels on different surfaces."),
+                    ("TRY IN AR", "Try grey forged carbon on the broad bonnet. Select a darker rim style and inspect all four wheels from ground level.") };
+            default:
+                return new[] {
+                    ("MID-ENGINE SUPERCAR", "The R8 places its engine behind the two seats and ahead of the rear axle. The side intakes are a visual clue to that layout."),
+                    ("V10 ENGINE", "The R8 V10 uses a naturally aspirated 5.2-litre engine. It builds power as revs rise without a turbocharger."),
+                    ("QUATTRO", "The V10 performance quattro version pairs all-wheel drive with a seven-speed S tronic dual-clutch transmission. Other R8 variants differ."),
+                    ("TRY IN AR", "Look at the low roof and wide rear haunches from the side. Compare titanium and matte black to see how reflections reveal the body contours.") };
+        }
+    }
+
+    public GameObject CreateCarInfoPanelRuntime() => BuildInfoPanel();
+
+    internal static GameObject BuildInfoPanel()
     {
         Canvas canvas = UnityEngine.Object.FindAnyObjectByType<Canvas>();
         if (canvas == null) return null;
@@ -599,7 +639,9 @@ public class PanelManager : MonoBehaviour
         titleRt.offsetMax = Vector2.zero;
 
         Text titleTxt = titleObj.AddComponent<Text>();
-        titleTxt.text = "AUDI R8";
+        var vehicle = SelectedCarSession.SelectedCar;
+        string name = vehicle ? vehicle.CarName : "Audi R8";
+        titleTxt.text = name.ToUpperInvariant();
         titleTxt.font = fontBold;
         titleTxt.fontSize = 28;
         titleTxt.fontStyle = FontStyle.Bold;
@@ -615,7 +657,7 @@ public class PanelManager : MonoBehaviour
         subRt.offsetMax = Vector2.zero;
 
         Text subTxt = subObj.AddComponent<Text>();
-        subTxt.text = "THE V10 SUPERCAR SPECIFICATIONS";
+        subTxt.text = "MODEL GUIDE  /  SPECIFICATIONS VARY BY VARIANT";
         subTxt.font = fontBold;
         subTxt.fontSize = 14;
         subTxt.fontStyle = FontStyle.Bold;
@@ -671,54 +713,14 @@ public class PanelManager : MonoBehaviour
         scrollRect.content = contentRt;
         scrollRect.viewport = vpRt;
 
-        // 6 DISTINCT HIGH-DEFINITION AUDI R8 CAR FEATURE CARDS
-        CreateFeatureCard(contentObj, fontBold, "1. MID-ENGINE V10 PERFORMANCE", 
-            "• Engine: 5.2-Liter Naturally Aspirated V10\n" +
-            "• Maximum Power: 540–620 HP @ 8,700 RPM\n" +
-            "• Max Torque: 580 Nm @ 6,500 RPM\n" +
-            "• High-Revving Racing V10 Exhaust Signature", 
-            new Color(0.12f, 0.16f, 0.24f, 0.92f));
-
-        CreateFeatureCard(contentObj, fontBold, "2. QUATTRO ALL-WHEEL DRIVE & SPEED", 
-            "• Transmission: 7-Speed S tronic Dual-Clutch\n" +
-            "• Drivetrain: Advanced quattro All-Wheel Drive\n" +
-            "• Acceleration: 0–60 MPH in 3.1 Seconds\n" +
-            "• Top Speed: 206 MPH (331 km/h)", 
-            new Color(0.12f, 0.20f, 0.18f, 0.92f));
-
-        CreateFeatureCard(contentObj, fontBold, "3. CARBON MULTI-MATERIAL SPACE FRAME", 
-            "• Construction: Audi Space Frame (ASF)\n" +
-            "• Materials: Ultra-Lightweight Carbon Fiber & Aluminum\n" +
-            "• Chassis Stiffness: 40% Increased Torsional Rigidity\n" +
-            "• Motorsport Weight Distribution: Mid-Engine 44:56 Bias", 
-            new Color(0.20f, 0.14f, 0.16f, 0.92f));
-
-        CreateFeatureCard(contentObj, fontBold, "4. AUDI VIRTUAL COCKPIT & INFOTAINMENT", 
-            "• Instrument Display: 12.3-inch Digital Virtual Cockpit\n" +
-            "• Audio: Bang & Olufsen 13-Speaker 550W System\n" +
-            "• Connectivity: Apple CarPlay, Android Auto, MMI Navigation\n" +
-            "• Cabin: Driver-Focused Performance Seats in Fine Nappa Leather", 
-            new Color(0.18f, 0.14f, 0.22f, 0.92f));
-
-        CreateFeatureCard(contentObj, fontBold, "5. EVERYDAY SUPERCAR DRIVING MODES", 
-            "• COMFORT Mode: Smooth suspension & everyday road absorption\n" +
-            "• AUTO Mode: Intelligent adaptive throttle & gear response\n" +
-            "• DYNAMIC Mode: Unrestricted track response & open V10 valves\n" +
-            "• INDIVIDUAL Mode: Fully customized steering, engine & damper setup", 
-            new Color(0.14f, 0.18f, 0.22f, 0.92f));
-
-        CreateFeatureCard(contentObj, fontBold, "6. ICONIC AERODYNAMIC SUPERCAR DESIGN", 
-            "• Exterior: Low-slung aggressive supercar proportions\n" +
-            "• Aerodynamics: Integrated rear diffuser & functional side blades\n" +
-            "• Lighting: Full LED headlights with available Audi Laser Light\n" +
-            "• Note: Specifications vary by vehicle variant and model year.", 
-            new Color(0.16f, 0.16f, 0.18f, 0.92f));
+        foreach (var fact in VehicleFacts(name))
+            CreateFeatureCard(contentObj, fontBold, fact.title, fact.body, new Color(.12f, .16f, .24f, .92f));
 
         panelObj.SetActive(false);
         return panelObj;
     }
 
-    private void CreateFeatureCard(GameObject parentContent, Font font, string cardTitle, string cardBody, Color cardBgColor)
+    private static void CreateFeatureCard(GameObject parentContent, Font font, string cardTitle, string cardBody, Color cardBgColor)
     {
         GameObject cardObj = new GameObject(cardTitle.Replace(" ", "_"));
         cardObj.transform.SetParent(parentContent.transform, false);

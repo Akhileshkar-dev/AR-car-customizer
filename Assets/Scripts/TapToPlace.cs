@@ -388,10 +388,15 @@ public class TapToPlace : MonoBehaviour
             return;
         }
 
-        Pose hitPose = hits[0].pose;
-
-        ARPlane hitPlane =
-            hits[0].trackable as ARPlane;
+        int hitIndex = 0;
+        if (SelectedCarSession.HasSelectedCar && SelectedCarSession.SelectedCar.CenterOnFloorHit)
+        {
+            hitIndex = hits.FindIndex(hit => hit.trackable is ARPlane plane &&
+                plane.alignment == PlaneAlignment.HorizontalUp);
+            if (hitIndex < 0) return;
+        }
+        Pose hitPose = hits[hitIndex].pose;
+        ARPlane hitPlane = hits[hitIndex].trackable as ARPlane;
 
         if (hitPlane == null)
         {
@@ -732,6 +737,23 @@ public class TapToPlace : MonoBehaviour
             }
 
             pivotPosition = carBounds.center;
+            // The R8's imported origin is outside the car. Centre the tyre footprint
+            // on the tap before caching the pivot, anchor and pinch/reset offsets.
+            if (SelectedCarSession.HasSelectedCar && SelectedCarSession.SelectedCar.CenterOnFloorHit)
+            {
+                Vector3 sum = Vector3.zero;
+                int count = 0;
+                foreach (var r in allRenderers)
+                {
+                    if (!r.enabled || (r.name != "Mesh3" && r.name != "Mesh155" &&
+                        r.name != "Mesh11" && r.name != "Mesh163")) continue;
+                    sum += r.bounds.center;
+                    count++;
+                }
+                pivotPosition = placedCar.transform.position;
+                Vector3 offset = pivotPosition - (count == 4 ? sum / count : carBounds.center);
+                placedCar.transform.position += new Vector3(offset.x, 0f, offset.z);
+            }
             pivotPosition.y = groundY;
         }
         else

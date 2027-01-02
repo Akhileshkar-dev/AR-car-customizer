@@ -123,7 +123,7 @@ public class CarTextureChanger : MonoBehaviour
     private readonly List<Material> paintSlots = new List<Material>(1);
     private CarColorChanger elantraOwner;
     private Material elantraPaint;
-    private Color? tintBeforeMatte;
+    private Color? tintBeforeFixedFinish;
 
     private static MaterialProfile ElantraProfile(string name, float repeat, float metal, float smooth,
         string map = null, string normal = null, float strength = 0f)
@@ -142,11 +142,10 @@ public class CarTextureChanger : MonoBehaviour
         // Use the existing UI profiles as keys only. Keep Audi's serialized tuning and maps intact.
         elantraProfiles = new Dictionary<MaterialProfile, MaterialProfile>
         {
-            [carbonProfile] = ElantraProfile("Carbon", 3f, 0.10f, 0.74f,
-                "Fabric004_2K-PNG_Color", "Fabric004_2K_Normal", 0.22f),
+            [carbonProfile] = ElantraProfile("Carbon", 2f, 0.16f, 0.58f,
+                "Fabric004_2K-PNG_Color", "Fabric004_2K_Normal", 0.09f),
             [titaniumProfile] = ElantraProfile("Titanium", 1.5f, 0.82f, 0.68f, "Metal059A_2K-PNG_Color"),
-            [forgedCarbonProfile] = ElantraProfile("Forged Carbon", 2f, 0.12f, 0.72f,
-                "forged_carbon_2k_color", "forged_carbon_2k_normal", 0.18f),
+            [forgedCarbonProfile] = ElantraProfile("Forged Carbon", 1.2f, 0.18f, 0.54f, "forged_grey"),
             [matteBlackProfile] = ElantraProfile("Matte Black", 1f, 0f, 0.28f),
             [aluminiumProfile] = ElantraProfile("Brushed Aluminium", 2f, 0.85f, 0.60f,
                 "Metal051A_2K-PNG_Color", "Metal051A_2K_Normal", 0.20f)
@@ -162,7 +161,7 @@ public class CarTextureChanger : MonoBehaviour
         {
             elantraOwner = owner;
             elantraPaint = null;
-            tintBeforeMatte = null;
+            tintBeforeFixedFinish = null;
         }
 
         if (placed == null)
@@ -242,7 +241,7 @@ public class CarTextureChanger : MonoBehaviour
 
         if (requested == null) // Original, including the existing AR Reset sequence.
         {
-            tintBeforeMatte = null;
+            tintBeforeFixedFinish = null;
             elantraOwner.ResetToDefaultPink();
             if (button != null) HighlightSelectedButton(button);
             return true;
@@ -264,11 +263,13 @@ public class CarTextureChanger : MonoBehaviour
             return true;
         }
 
-        // A swatch selected while matte is active takes precedence over the saved tint.
-        Color live = elantraPaint.GetColor("_BaseColor");
-        Color tint = tintBeforeMatte.HasValue && live == MatteBlack ? tintBeforeMatte.Value : live;
-        tintBeforeMatte = matte ? tint : (Color?)null;
-        elantraPaint.SetColor("_BaseColor", matte ? MatteBlack : tint);
+        Color? fixedTint = requested == carbonProfile ? new Color(.39f, .40f, .41f) :
+            requested == forgedCarbonProfile ? new Color(.78f, .79f, .80f) :
+            matte ? MatteBlack : (Color?)null;
+        Color tint = elantraOwner.SelectedPaintTint ?? tintBeforeFixedFinish ?? elantraPaint.GetColor("_BaseColor");
+        tintBeforeFixedFinish = fixedTint.HasValue ? tint : (Color?)null;
+        elantraOwner.FixedCarbonTint = requested == carbonProfile || requested == forgedCarbonProfile;
+        elantraPaint.SetColor("_BaseColor", fixedTint ?? tint);
         elantraPaint.SetTexture("_BaseMap", map);
         elantraPaint.SetTextureScale("_BaseMap", finish.tiling);
         elantraPaint.SetTextureOffset("_BaseMap", Vector2.zero);

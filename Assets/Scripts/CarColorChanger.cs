@@ -15,6 +15,9 @@ public class CarColorChanger : MonoBehaviour
     private Renderer paintRenderer;
     private Material factoryPaint;
     private Material runtimePaint;
+    // Keep the user's swatch for the next tintable finish.
+    internal Color? SelectedPaintTint { get; private set; }
+    internal bool FixedCarbonTint { get; set; }
 
     private void InitializePaintSlot()
     {
@@ -155,6 +158,11 @@ public class CarColorChanger : MonoBehaviour
                 {
                     if (hasBaseColor)
                     {
+                        if (useSinglePaintSlot)
+                        {
+                            SelectedPaintTint = newColor;
+                            if (FixedCarbonTint) return;
+                        }
                         mat.SetColor("_BaseColor", newColor);
                         modified = true;
                         modifiedSlotCount++;
@@ -291,6 +299,8 @@ public class CarColorChanger : MonoBehaviour
                 return;
             }
 
+            SelectedPaintTint = null;
+            FixedCarbonTint = false;
             runtimePaint.CopyPropertiesFromMaterial(factoryPaint);
             Debug.Log($"[CarColorChanger] Vehicle='{name}': restored factory paint '{factoryPaint.name}' on '{paintRenderer.name}' slot0.", this);
             return;

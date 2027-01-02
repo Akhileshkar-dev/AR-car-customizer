@@ -454,8 +454,8 @@ MonoBehaviour:
   carbon: {fileID: 2800000, guid: 2edbc6a63c1a82847a2c50d316241ccb, type: 3}
   carbonNormal: {fileID: 2800000, guid: ca000000000000000000000000000001, type: 3}
   titanium: {fileID: 2800000, guid: 9cd6b77cc6a289a4cb299f5edc726f49, type: 3}
-  forged: {fileID: 2800000, guid: fc200000000000000000000000000001, type: 3}
-  forgedNormal: {fileID: 2800000, guid: fc200000000000000000000000000002, type: 3}
+  forged: {fileID: 2800000, guid: 6e4f6ae691e95123b7ef34499c93784e, type: 3}
+  forgedNormal: {fileID: 0}
   brushed: {fileID: 2800000, guid: 4d853346418b89b4a8e02238b745537b, type: 3}
   brushedNormal: {fileID: 2800000, guid: a0000000000000000000000000000001, type: 3}
 --- !u!114 &8449293434499781121

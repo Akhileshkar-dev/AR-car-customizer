@@ -17,4 +17,5 @@ MonoBehaviour:
   carPrefab: {fileID: 913061911655733210, guid: bed6986d91e442b4db356a4bcdaa87bc, type: 3}
   customizationSceneName: MainScene
   defaultARScale: 0.03
+  centerOnFloorHit: 1
   isAvailable: 1

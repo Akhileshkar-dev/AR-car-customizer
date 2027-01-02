@@ -11,6 +11,7 @@ public class CarData : ScriptableObject
     [SerializeField] private GameObject carPrefab;
     [SerializeField] private string customizationSceneName;
     [SerializeField] private float defaultARScale = 0.03f;
+    [SerializeField] private bool centerOnFloorHit;
     [SerializeField] private bool isAvailable = true;
 
     [Header("Customization Capabilities")]
@@ -26,6 +27,7 @@ public class CarData : ScriptableObject
     public GameObject CarPrefab => carPrefab;
     public string CustomizationSceneName => customizationSceneName;
     public float DefaultARScale => defaultARScale;
+    public bool CenterOnFloorHit => centerOnFloorHit;
     public bool IsAvailable => isAvailable;
     public bool SupportsBodyColor => supportsBodyColor;
     public bool SupportsTextures => supportsTextures;

@@ -97,13 +97,13 @@ public sealed class HondaExterior : MonoBehaviour
                 paint.SetFloat("_Smoothness", .23f);
                 break;
             case Finish.Carbon:
-                if (!Profile(carbon, carbonNormal, .42f, .58f, 3.4f, .09f, 1.1f, .40f)) return false;
+                if (!Profile(carbon, carbonNormal, .42f, .58f, 2.2f, .06f, 1.1f, 1f)) return false;
                 break;
             case Finish.Titanium:
                 if (!Profile(titanium, null, .77f, .65f, .72f, 0, .65f, .92f)) return false;
                 break;
             case Finish.ForgedCarbon:
-                if (!Profile(forged, forgedNormal, .29f, .60f, 4.4f, .09f, 1.15f, .37f)) return false;
+                if (!Profile(forged, forgedNormal, .24f, .54f, .95f, 0f, 1.45f, 1f)) return false;
                 break;
             case Finish.BrushedAluminium:
                 if (!Profile(brushed, brushedNormal, .72f, .51f, .85f, .11f, .8f, 1f)) return false;
@@ -133,7 +133,8 @@ public sealed class HondaExterior : MonoBehaviour
         paint.shader = projection;
         paint.shaderKeywords = System.Array.Empty<string>();
         paint.renderQueue = -1;
-        Color colour = tint * brightness;
+        Color colour = map == carbon ? new Color(.22f, .23f, .24f) :
+            map == forged ? new Color(.42f, .43f, .44f) : tint * brightness;
         colour.a = 1;
         paint.SetColor("_BaseColor", colour);
         paint.SetFloat("_Metallic", metal);

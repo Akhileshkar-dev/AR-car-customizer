@@ -61,7 +61,8 @@ public sealed class ScorpioSurface : MonoBehaviour
             if(!projection || !projection.isSupported || !map || (relief>0 && !normal))
                 throw new System.InvalidOperationException("Missing Scorpio finish resource for "+Current);
             if(!mapped) mapped=new Material(projection){hideFlags=HideFlags.HideAndDontSave};
-            Color c=tint*brightness;c.a=tint.a;
+            Color c = Current == Finish.ForgedCarbon ? new Color(.42f,.43f,.44f) : tint * brightness;
+            c.a = tint.a;
             mapped.SetMatrix("_WorldToCar",last=transform.worldToLocalMatrix);
             mapped.SetColor("_BaseColor",c);
             mapped.SetTexture("_BaseMap",map);
@@ -77,7 +78,7 @@ public sealed class ScorpioSurface : MonoBehaviour
         {
             case Finish.Carbon: Project(carbon,weave,2.8f,.075f,.38f,.58f,1.08f,.47f); break;
             case Finish.Titanium: Project(titanium,null,.64f,0,.74f,.64f,.66f,.8f); break;
-            case Finish.ForgedCarbon: Project(forged,chips,4.2f,.055f,.28f,.55f,.83f,.41f); break;
+            case Finish.ForgedCarbon: Project(forged,chips,.95f,0f,.24f,.54f,1.45f,1f); break;
             case Finish.BrushedAluminium: Project(brushed,grain,.75f,.1f,.7f,.48f,.93f,.78f); break;
             default: throw new System.ArgumentOutOfRangeException();
         }
